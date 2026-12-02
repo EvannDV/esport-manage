@@ -8,7 +8,7 @@ Il est prévu pour être hébergé (par exemple sur GitHub Pages) et nécessite 
 1. Crée un projet sur https://supabase.com.
 2. Dans **SQL Editor**, exécute `supabase/schema.sql` (table `saves` + règles de sécurité RLS).
 3. Dans **Authentication → URL Configuration**, mets l'adresse du site comme **Site URL** (ex. `https://evanndv.github.io/esport-manage/`) et ajoute-la aux **Redirect URLs**.
-4. Dans `index.html`, renseigne `SUPABASE_URL` et `SUPABASE_ANON_KEY` (Project Settings → API, clé **anon / publishable** uniquement, jamais la clé `service_role`).
+4. Dans `index.html`, `SUPABASE_URL` et `SUPABASE_ANON_KEY` sont déjà renseignés pour le projet du jeu (à changer seulement si tu utilises un autre projet) (Project Settings → API, clé **anon / publishable** uniquement, jamais la clé `service_role`).
 
 Seul le jeton de connexion Supabase est conservé dans le navigateur ; la partie elle-même n'existe que dans le cloud.
 

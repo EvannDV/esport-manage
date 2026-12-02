@@ -439,7 +439,7 @@ select.input{appearance:auto}
 <div id="toasts"></div>
 <div id="modal-root"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.1/dist/umd/supabase.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -1391,8 +1391,8 @@ function bankruptcyCheck() {
 // ⚙️ À renseigner : Supabase → Project Settings → API.
 // La clé « anon / publishable » est faite pour être publique (la sécurité repose sur les règles RLS).
 // Ne jamais mettre ici la clé « service_role / secret ».
-const SUPABASE_URL = 'https://VOTRE-PROJET.supabase.co';
-const SUPABASE_ANON_KEY = 'VOTRE_CLE_ANON_PUBLIQUE';
+const SUPABASE_URL = 'https://goemzhjmrwlowgcmrptq.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_akGjlxCm8GyfRocR3Xb_yg_Zl5866x5';
 
 const CLOUD = { sb: null, user: null, pseudo: '', rev: 0, hasRow: false, dirty: false, saving: null, lastTry: 0, lastOk: 0, fails: 0, lock: false, conflict: false, expired: false };
 let RECOVERY = /type=recovery/.test(location.hash);
