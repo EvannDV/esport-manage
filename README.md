@@ -2,7 +2,15 @@
 
 Manager esport réaliste (idle / tycoon), jouable directement dans le navigateur.
 Tout tient dans **un seul fichier** : `index.html` (HTML + CSS + JavaScript, sans dépendance ni build).
-Ouvre-le dans un navigateur récent (double-clic suffit).
+Il est prévu pour être hébergé (par exemple sur GitHub Pages) et nécessite un projet Supabase.
+
+## Configuration Supabase (une seule fois)
+1. Crée un projet sur https://supabase.com.
+2. Dans **SQL Editor**, exécute `supabase/schema.sql` (table `saves` + règles de sécurité RLS).
+3. Dans **Authentication → URL Configuration**, mets l'adresse du site comme **Site URL** (ex. `https://evanndv.github.io/esport-manage/`) et ajoute-la aux **Redirect URLs**.
+4. Dans `index.html`, renseigne `SUPABASE_URL` et `SUPABASE_ANON_KEY` (Project Settings → API, clé **anon / publishable** uniquement, jamais la clé `service_role`).
+
+Seul le jeton de connexion Supabase est conservé dans le navigateur ; la partie elle-même n'existe que dans le cloud.
 
 ## Le jeu en bref
 - **6 vrais jeux** : League of Legends, Rocket League, Valorant, Counter-Strike 2, EA SPORTS FC, Street Fighter 6, avec leurs vrais rôles (Top/Jungle/Mid/ADC/Support, Entry/AWPer/IGL…).
@@ -14,6 +22,6 @@ Ouvre-le dans un navigateur récent (double-clic suffit).
 - **Contrats** qui expirent, prolongations, demandes d'augmentation, offres de rachat, retraites.
 - **Gestion** : entraînement (mode Auto recommandé), moral, fatigue, burnout, cohésion, coachs, manager, matériel détaillé, locaux (sous-sol → campus), loisirs, sponsors, merch, prêt bancaire.
 - **Facile à prendre en main** : conseiller du club, guide « Premiers pas », bouton « ⏭ Prochain match », infobulles « ? ».
-- **Profils locaux sans mot de passe**, une sauvegarde par profil (localStorage), export/import.
+- **Comptes en ligne (Supabase)** : connexion obligatoire, progression sauvegardée en continu dans le cloud et retrouvée sur n'importe quel appareil. Sans connexion Internet, le jeu se met en pause.
 
 Joueurs, clubs adverses et marques sponsors sont fictifs.

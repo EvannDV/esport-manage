@@ -318,6 +318,8 @@ select.input{appearance:auto}
 .rangebox{display:flex;align-items:center;gap:10px}
 .rangebox input[type=range]{flex:1;accent-color:#22d3ee}
 .speed .btn.skip{min-width:auto}
+#netlock{position:fixed;inset:0;z-index:400;background:rgba(3,5,12,.88);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px}
+#auth-msg{margin-bottom:12px}
 @media (max-width:640px){.sticky{position:static}.toast{font-size:12px;padding:8px 10px}#toasts .toast:nth-child(n+3){display:none}.nextmatch{grid-template-columns:1fr;text-align:center}.flip{width:136px;height:206px}}
 </style>
 </head>
@@ -337,25 +339,53 @@ select.input{appearance:auto}
         <li><span>🎲</span><span><b>Matchs imprévisibles</b> — forme du jour, upsets, BO5 sous tension.</span></li>
       </ul>
     </div>
-    <div class="login-card">
-      <div id="prof-list-wrap">
-        <h2 style="font-size:18px">👋 Qui joue ?</h2>
-        <div class="tiny muted mt8">Choisis ton profil. Chaque profil a sa propre sauvegarde sur cet appareil.</div>
-        <div class="prof-grid" id="prof-grid"></div>
-        <button class="btn primary mt16" style="width:100%;padding:12px" id="btn-new-prof">➕ Nouveau profil</button>
-      </div>
-      <form id="form-create" class="hidden" autocomplete="off">
-        <div class="row between"><h2 style="font-size:18px">🚀 Nouveau club</h2><button type="button" class="btn sm ghost" id="btn-back-prof">← Profils</button></div>
-        <div class="grid two mt12" style="gap:10px">
-          <div class="field"><label for="cr-user">Ton pseudo</label><input class="input" id="cr-user" maxlength="16" placeholder="ex : Evann"></div>
+    <div class="login-card" id="auth-card">
+      <div id="auth-msg" class="hidden"></div>
+      <div data-mode="loading" class="hidden" style="text-align:center;padding:30px 0"><div style="font-size:40px" class="pulse">☁️</div><p class="muted" id="auth-loading-text">Connexion au serveur…</p></div>
+      <div data-mode="offline" class="hidden" style="text-align:center;padding:20px 0"><div style="font-size:44px">📡</div><h2 style="justify-content:center;font-size:18px">Connexion Internet requise</h2><p class="muted small">Esport Club Tycoon sauvegarde ta partie en permanence dans le cloud : une connexion est nécessaire pour jouer.</p><button class="btn primary mt8" id="btn-retry-boot">🔄 Réessayer</button></div>
+      <div data-mode="config" class="hidden"><h2 style="font-size:18px">⚙️ Configuration Supabase manquante</h2><p class="small muted">Renseigne <code>SUPABASE_URL</code> et <code>SUPABASE_ANON_KEY</code> en haut du script de <code>index.html</code> (Supabase → Project Settings → API).</p></div>
+      <form data-mode="signin" class="hidden" id="form-signin" autocomplete="on">
+        <h2 style="font-size:18px">👋 Connexion</h2><div class="tiny muted mt8 mb8">Ta progression est sauvegardée dans le cloud : retrouve-la sur n'importe quel appareil.</div>
+        <div class="field mt12"><label for="si-email">E-mail</label><input class="input" id="si-email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="si-pass">Mot de passe</label><input class="input" id="si-pass" type="password" autocomplete="current-password" required></div>
+        <div class="err" id="si-err"></div>
+        <button class="btn primary" style="width:100%;padding:12px" type="submit">▶ Se connecter</button>
+        <div class="row between mt12"><button type="button" class="btn ghost sm" data-goauth="forgot">Mot de passe oublié ?</button><button type="button" class="btn sm" data-goauth="signup">✨ Créer un compte</button></div>
+      </form>
+      <form data-mode="signup" class="hidden" id="form-signup" autocomplete="on">
+        <h2 style="font-size:18px">✨ Créer un compte</h2>
+        <div class="field mt12"><label for="su-pseudo">Pseudo</label><input class="input" id="su-pseudo" maxlength="16" autocomplete="nickname" required></div>
+        <div class="field"><label for="su-email">E-mail</label><input class="input" id="su-email" type="email" autocomplete="email" required></div>
+        <div class="field"><label for="su-pass">Mot de passe (6 caractères min.)</label><input class="input" id="su-pass" type="password" autocomplete="new-password" required></div>
+        <div class="err" id="su-err"></div>
+        <button class="btn primary" style="width:100%;padding:12px" type="submit">Créer mon compte</button>
+        <div class="row mt12"><button type="button" class="btn ghost sm" data-goauth="signin">← J'ai déjà un compte</button></div>
+      </form>
+      <form data-mode="forgot" class="hidden" id="form-forgot">
+        <h2 style="font-size:18px">🔑 Mot de passe oublié</h2><p class="tiny muted">Tu vas recevoir un lien par e-mail pour choisir un nouveau mot de passe.</p>
+        <div class="field mt12"><label for="fg-email">E-mail</label><input class="input" id="fg-email" type="email" autocomplete="email" required></div>
+        <div class="err" id="fg-err"></div>
+        <button class="btn primary" style="width:100%;padding:12px" type="submit">Recevoir le lien</button>
+        <div class="row mt12"><button type="button" class="btn ghost sm" data-goauth="signin">← Retour</button></div>
+      </form>
+      <form data-mode="newpass" class="hidden" id="form-newpass">
+        <h2 style="font-size:18px">🔑 Nouveau mot de passe</h2>
+        <div class="field mt12"><label for="np-pass">Nouveau mot de passe (6 caractères min.)</label><input class="input" id="np-pass" type="password" autocomplete="new-password" required></div>
+        <div class="err" id="np-err"></div>
+        <button class="btn primary" style="width:100%;padding:12px" type="submit">Enregistrer</button>
+      </form>
+      <form data-mode="club" class="hidden" id="form-create" autocomplete="off">
+        <div class="row between"><h2 style="font-size:18px">🚀 Fonde ton club</h2><button type="button" class="btn sm ghost" id="btn-club-logout">⎋ Déconnexion</button></div>
+        <div class="tiny muted mt8" id="club-hello"></div>
+        <div id="migrate-box"></div>
+        <div class="grid two mt12" style="gap:10px;grid-template-columns:2fr 1fr">
           <div class="field"><label for="cr-club">Nom du club</label><input class="input" id="cr-club" maxlength="24" placeholder="ex : Nebula Esports"></div>
+          <div class="field"><label for="cr-tag">Tag</label><input class="input" id="cr-tag" maxlength="4" placeholder="NEB" style="text-transform:uppercase"></div>
         </div>
-        <div class="field"><label for="cr-tag">Tag (2 à 4 lettres)</label><input class="input" id="cr-tag" maxlength="4" placeholder="NEB" style="text-transform:uppercase"></div>
         <div class="field"><label>Premier jeu</label><div class="game-pick" id="cr-games" style="grid-template-columns:repeat(3,1fr)"></div><div class="tiny dim" id="cr-game-desc"></div></div>
         <div class="field"><label>Couleur du club</label><div class="color-pick" id="cr-colors"></div></div>
         <div class="err" id="cr-err"></div>
-        <button class="btn primary" style="width:100%;padding:12px" type="submit">🚀 Fonder mon club</button>
-        <div class="note">Pas de mot de passe : les profils et sauvegardes restent dans ce navigateur. Utilise l'export dans « Profil » pour changer d'appareil.</div>
+        <button class="btn primary" style="width:100%;padding:12px" type="submit" id="cr-submit">🚀 Fonder mon club</button>
       </form>
     </div>
   </div>
@@ -370,6 +400,7 @@ select.input{appearance:auto}
       <div style="min-width:0">
         <div class="club" id="h-club">Club</div>
         <div class="tiny muted" id="h-rep">Notoriété</div>
+        <div class="tiny" id="h-cloud"></div>
       </div>
     </div>
     <div class="timebox">
@@ -402,9 +433,13 @@ select.input{appearance:auto}
   <main id="view"></main>
 </div>
 
+<div id="netlock" class="hidden"><div class="modal" style="max-width:430px;text-align:center"><div style="font-size:46px">📡</div><h2 style="justify-content:center">Connexion perdue</h2>
+  <p class="muted small" id="netlock-msg">Ta partie est en pause. Elle reprendra automatiquement dès que la sauvegarde dans le cloud sera de nouveau possible.</p>
+  <div class="row" style="justify-content:center;gap:12px"><span class="pulse tiny c-cyan">Nouvelle tentative automatique…</span><button class="btn sm" id="netlock-retry">Réessayer</button></div></div></div>
 <div id="toasts"></div>
 <div id="modal-root"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 'use strict';
 /* =====================================================================
@@ -1352,99 +1387,234 @@ function bankruptcyCheck() {
   } else if (S.debtDays > 0) { S.debtDays = 0; addLog('✅ Trésorerie de nouveau positive.', 'success'); }
 }
 
-/* ============================== PROFILS & SAUVEGARDE ============================== */
-const PROF_KEY = 'ect2_profiles', SAVE_PREFIX = 'ect2_save_';
-function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { toast('⚠️ Sauvegarde impossible : stockage du navigateur plein ou bloqué.', 'danger'); return false; } }
-function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* ignoré */ } }
-function loadProfiles() { try { const a = JSON.parse(lsGet(PROF_KEY)); if (a && a.users) return a; } catch (e) { /* corrompu */ } return { users: {}, last: null }; }
-function saveProfiles(a) { lsSet(PROF_KEY, JSON.stringify(a)); }
-const normId = s => String(s || '').trim().toLowerCase();
-function saveGame(silent) {
-  if (!S || !USER) return;
-  S.lastSaved = Date.now();
-  const ok = lsSet(SAVE_PREFIX + USER, JSON.stringify(S));
-  const pr = loadProfiles();
-  if (pr.users[USER]) { Object.assign(pr.users[USER], { clubName: S.clubName, color: S.color, tag: S.clubTag, day: S.day, money: Math.round(S.money), trophies: S.trophies.length }); saveProfiles(pr); }
-  if (ok && !silent) toast('💾 Partie sauvegardée.', 'success');
-}
-function loadSave(id) { try { const raw = lsGet(SAVE_PREFIX + id); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+/* ============================== CLOUD SUPABASE ============================== */
+// ⚙️ À renseigner : Supabase → Project Settings → API.
+// La clé « anon / publishable » est faite pour être publique (la sécurité repose sur les règles RLS).
+// Ne jamais mettre ici la clé « service_role / secret ».
+const SUPABASE_URL = 'https://VOTRE-PROJET.supabase.co';
+const SUPABASE_ANON_KEY = 'VOTRE_CLE_ANON_PUBLIQUE';
 
-/* ============================== ÉCRAN PROFILS ============================== */
+const CLOUD = { sb: null, user: null, pseudo: '', rev: 0, hasRow: false, dirty: false, saving: null, lastTry: 0, lastOk: 0, fails: 0, lock: false, conflict: false, expired: false };
+let RECOVERY = /type=recovery/.test(location.hash);
+const cloudReady = () => /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(SUPABASE_URL) && !!SUPABASE_ANON_KEY && !/^VOTRE/.test(SUPABASE_ANON_KEY);
+function frErr(e) {
+  const m = (e && (e.message || e.error_description)) || String(e || '');
+  if (/Invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+  if (/Email not confirmed/i.test(m)) return 'Confirme d\'abord ton adresse e-mail grâce au lien reçu par mail.';
+  if (/already registered|already exists|User already/i.test(m)) return 'Un compte existe déjà avec cet e-mail.';
+  if (/Password should be at least|weak/i.test(m)) return 'Mot de passe trop court (6 caractères minimum).';
+  if (/rate limit|too many|security purposes/i.test(m)) return 'Trop de tentatives : réessaie dans quelques minutes.';
+  if (/Failed to fetch|NetworkError|network|Load failed/i.test(m)) return 'Impossible de joindre le serveur. Vérifie ta connexion Internet.';
+  if (/invalid.*email|validate email/i.test(m)) return 'Adresse e-mail invalide.';
+  return m || 'Erreur inconnue.';
+}
+const isAuthError = e => e && (e.status === 401 || /JWT|token|not authenticated/i.test(e.message || ''));
+
+/* Sauvegarde : uniquement dans le cloud, avec numéro de révision pour ne jamais écraser
+   une partie jouée en parallèle sur un autre appareil. */
+function saveGame(silent) {
+  if (!S || !CLOUD.user) return;
+  CLOUD.dirty = true;
+  if (!silent) cloudSave(true).then(ok => toast(ok ? '☁️ Partie sauvegardée dans le cloud.' : '⚠️ Sauvegarde impossible pour le moment.', ok ? 'success' : 'warn'));
+}
+async function cloudSave(force) {
+  if (!S || !CLOUD.user || CLOUD.conflict || CLOUD.expired) return false;
+  while (CLOUD.saving) await CLOUD.saving;
+  if (!CLOUD.dirty && !force) return true;
+  CLOUD.lastTry = Date.now(); CLOUD.dirty = false; S.lastSaved = Date.now();
+  const run = (async () => {
+    try {
+      const { data, error } = await CLOUD.sb.from('saves')
+        .update({ data: S, pseudo: CLOUD.pseudo, game_day: S.day, revision: CLOUD.rev + 1, updated_at: new Date().toISOString() })
+        .eq('user_id', CLOUD.user.id).eq('revision', CLOUD.rev).select('revision');
+      if (error) throw error;
+      if (!data || !data.length) { cloudConflict(); return false; }
+      CLOUD.rev = data[0].revision; CLOUD.lastOk = Date.now(); CLOUD.fails = 0; setNetLock(false);
+      return true;
+    } catch (e) {
+      CLOUD.dirty = true; CLOUD.fails++;
+      if (isAuthError(e)) { const r = await CLOUD.sb.auth.refreshSession().catch(() => ({ error: true })); if (r.error) { sessionExpired(); return false; } }
+      if (CLOUD.fails >= 2 || !navigator.onLine) setNetLock(true);
+      return false;
+    }
+  })();
+  CLOUD.saving = run;
+  const ok = await run;
+  CLOUD.saving = null;
+  return ok;
+}
+function setNetLock(on, msg) {
+  CLOUD.lock = on;
+  $('#netlock').classList.toggle('hidden', !on);
+  $('#netlock-msg').textContent = msg || 'Ta partie est en pause. Elle reprendra automatiquement dès que la sauvegarde dans le cloud sera de nouveau possible.';
+}
+function cloudConflict() {
+  CLOUD.conflict = true; if (S) S.paused = true;
+  openModal(`<h2>☁️ Partie ouverte ailleurs</h2><p>Ta partie vient d'être sauvegardée depuis un autre appareil ou un autre onglet. Pour ne rien écraser, cette fenêtre doit recharger la dernière version enregistrée dans le cloud.</p>
+    <div class="acts"><button class="btn primary" id="cf-reload">🔄 Recharger ma partie</button></div>`, { closable: false });
+  $('#cf-reload').onclick = () => location.reload();
+}
+function sessionExpired() {
+  CLOUD.expired = true; if (S) S.paused = true;
+  setNetLock(false);
+  openModal(`<h2>🔑 Session expirée</h2><p>Ta session de connexion a expiré. Reconnecte-toi pour reprendre ta partie (les toutes dernières secondes de jeu peuvent être perdues).</p>
+    <div class="acts"><button class="btn primary" id="se-relog">Se reconnecter</button></div>`, { closable: false });
+  $('#se-relog').onclick = () => doSignOut('Reconnecte-toi pour continuer.');
+}
+function cloudBadge() {
+  if (!CLOUD.user) return '';
+  if (CLOUD.lock) return '<span class="c-red">⚠️ Hors ligne · partie en pause</span>';
+  if (CLOUD.saving) return '<span class="c-cyan">☁️ Sauvegarde…</span>';
+  if (CLOUD.dirty) return '<span class="muted">☁️ Synchronisation…</span>';
+  return CLOUD.lastOk ? `<span class="c-green">☁️ Sauvegardé à ${new Date(CLOUD.lastOk).toLocaleTimeString('fr-FR')}</span>` : '<span class="c-green">☁️ Synchronisé</span>';
+}
+
+/* ============================== ÉCRANS DE CONNEXION ============================== */
 const LOGIN = { game: 'lol', color: CLUB_COLORS[0] };
-function renderProfiles() {
-  const pr = loadProfiles();
-  const users = Object.entries(pr.users).sort((a, b) => (b[1].lastLogin || 0) - (a[1].lastLogin || 0));
-  $('#prof-grid').innerHTML = users.length ? users.map(([id, u]) => `<div class="prof-card" data-prof="${esc(id)}" role="button" tabindex="0">
-      <div class="logo" style="--c:${esc(u.color || '#22d3ee')};width:44px;height:44px;font-size:11px">${esc(u.tag || u.name.slice(0, 3).toUpperCase())}</div>
-      <div style="min-width:0"><b>${esc(u.name)}</b><div class="tiny muted">${esc(u.clubName || '')}</div><div class="tiny dim">${u.day != null ? dateLabel(u.day).short : ''}${u.money != null ? ' · ' + fmtMoney(u.money) : ''}${u.trophies ? ' · 🏆' + u.trophies : ''}</div></div>
-      <button class="del" data-delprof="${esc(id)}" title="Supprimer ce profil">🗑️</button></div>`).join('')
-    : '<div class="empty">Aucun profil pour l\'instant. Crée le tien !</div>';
-  $('#cr-games').innerHTML = GAME_ORDER.map(g => `<button type="button" class="${LOGIN.game === g ? 'on' : ''}" data-cgame="${g}"><span class="e">${GAMES[g].icon}</span>${GAMES[g].name}</button>`).join('');
-  $('#cr-game-desc').textContent = GAMES[LOGIN.game].desc + (GAMES[LOGIN.game].size === 1 ? ' (départ plus facile)' : GAMES[LOGIN.game].size === 3 ? ' (3 joueurs)' : ' (5 joueurs)');
-  $('#cr-colors').innerHTML = CLUB_COLORS.map(c => `<button type="button" class="${LOGIN.color === c ? 'on' : ''}" data-ccolor="${c}" style="background:${c}"></button>`).join('');
-}
-function showLogin(create) {
+function showAuth(mode, msg, kind) {
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
-  const has = Object.keys(loadProfiles().users).length > 0;
-  const showCreate = create || !has;
-  $('#prof-list-wrap').classList.toggle('hidden', showCreate);
-  $('#form-create').classList.toggle('hidden', !showCreate);
-  $('#btn-back-prof').classList.toggle('hidden', !has);
-  $('#cr-err').textContent = '';
-  renderProfiles();
-  if (showCreate) setTimeout(() => $('#cr-user').focus(), 50);
+  $$('#auth-card [data-mode]').forEach(el => el.classList.toggle('hidden', el.dataset.mode !== mode));
+  const box = $('#auth-msg');
+  if (msg && mode !== 'loading') { box.className = kind === 'err' ? 'warnbox small' : 'infobox small'; box.innerHTML = msg; }
+  else { box.className = 'hidden'; box.innerHTML = ''; }
+  if (mode === 'loading') $('#auth-loading-text').textContent = msg || 'Connexion au serveur…';
+  $$('#auth-card .err').forEach(e => { e.textContent = ''; });
+  if (mode === 'club') renderClubForm();
+  const first = { signin: '#si-email', signup: '#su-pseudo', forgot: '#fg-email', newpass: '#np-pass', club: '#cr-club' }[mode];
+  if (first) setTimeout(() => { const el = $(first); if (el && !el.value) el.focus(); }, 50);
 }
-function playProfile(id) {
-  const pr = loadProfiles(), u = pr.users[id]; if (!u) return;
-  USER = id;
-  const data = loadSave(id);
-  if (!data || data.v !== 2 || typeof data.money !== 'number' || !Array.isArray(data.teams)) {
-    S = newGame({ user: id, clubName: u.clubName || 'Mon Club', clubTag: u.tag || 'CLB', color: u.color || CLUB_COLORS[0], game: u.game || 'lol' });
-    initNewClub(S.startGame);
-    toast('Nouvelle partie créée pour ce profil.', 'info');
-  } else S = normalize(data);
-  u.lastLogin = Date.now(); pr.last = id; saveProfiles(pr);
+function oldLocalSaves() {
+  const out = [];
+  try {
+    const pr = JSON.parse(localStorage.getItem('ect2_profiles') || 'null');
+    if (pr && pr.users) for (const [id, u] of Object.entries(pr.users)) { const raw = localStorage.getItem('ect2_save_' + id); if (raw) out.push({ id, u, raw }); }
+  } catch (e) { /* stockage inaccessible */ }
+  return out;
+}
+function renderClubForm() {
+  $('#club-hello').innerHTML = `Bienvenue <b>${esc(CLOUD.pseudo)}</b> ! Ton club sera sauvegardé en permanence sur ton compte.`;
+  $('#cr-games').innerHTML = GAME_ORDER.map(g => `<button type="button" class="${LOGIN.game === g ? 'on' : ''}" data-cgame="${g}"><span class="e">${GAMES[g].icon}</span>${GAMES[g].name}</button>`).join('');
+  $('#cr-game-desc').textContent = GAMES[LOGIN.game].desc + (GAMES[LOGIN.game].size === 1 ? ' (départ plus facile)' : ` (${GAMES[LOGIN.game].size} joueurs)`);
+  $('#cr-colors').innerHTML = CLUB_COLORS.map(c => `<button type="button" class="${LOGIN.color === c ? 'on' : ''}" data-ccolor="${c}" style="background:${c}"></button>`).join('');
+  const olds = oldLocalSaves();
+  $('#migrate-box').innerHTML = olds.length ? `<div class="infobox small mt12">💾 Une ancienne partie est enregistrée sur cet appareil. Tu peux la transférer sur ton compte (elle sera ensuite effacée de l'appareil) :
+    <div class="row wrap mt8">${olds.map(o => `<button type="button" class="btn xs primary" data-migrate="${esc(o.id)}">⬆ ${esc(o.u.clubName || o.u.name)}${o.u.day != null ? ' · ' + dateLabel(o.u.day).short : ''}</button>`).join('')}</div></div>` : '';
+}
+async function boot() {
+  showAuth('loading', 'Connexion au serveur…');
+  if (!cloudReady()) return showAuth('config');
+  if (!window.supabase || !navigator.onLine) return showAuth('offline');
+  if (!CLOUD.sb) {
+    CLOUD.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    CLOUD.sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { RECOVERY = true; showAuth('newpass'); } });
+  }
+  try {
+    const { data, error } = await CLOUD.sb.auth.getSession();
+    if (error) throw error;
+    if (RECOVERY) return showAuth('newpass');
+    if (data.session) await afterLogin(data.session.user);
+    else showAuth('signin', /type=signup/.test(location.hash) ? '✅ Adresse confirmée ! Connecte-toi.' : '');
+  } catch (e) { showAuth('offline', frErr(e), 'err'); }
+}
+async function afterLogin(user) {
+  CLOUD.user = user; CLOUD.pseudo = (user.user_metadata && user.user_metadata.pseudo) || (user.email || 'joueur').split('@')[0];
+  CLOUD.conflict = false; CLOUD.expired = false; CLOUD.fails = 0; USER = user.id;
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  showAuth('loading', 'Chargement de ta partie depuis le cloud…');
+  const { data, error } = await CLOUD.sb.from('saves').select('data,revision').eq('user_id', user.id).maybeSingle();
+  if (error) return showAuth('offline', frErr(error), 'err');
+  CLOUD.hasRow = !!data; CLOUD.rev = data ? data.revision : 0;
+  if (!data || !data.data || data.data.v !== 2 || !Array.isArray(data.data.teams)) return showAuth('club', data ? 'Ta sauvegarde cloud n\'est pas lisible par cette version : fonde un nouveau club.' : '');
+  S = normalize(data.data); S.user = USER; CLOUD.dirty = false; CLOUD.lastOk = Date.now();
   startGame();
 }
-function doCreate() {
-  const name = $('#cr-user').value.trim(), id = normId(name);
-  const club = $('#cr-club').value.trim() || `${name} Esports`;
+async function writeFullSave() {
+  S.lastSaved = Date.now();
+  const row = { pseudo: CLOUD.pseudo, data: S, game_day: S.day, revision: CLOUD.rev + 1, updated_at: new Date().toISOString() };
+  const res = CLOUD.hasRow
+    ? await CLOUD.sb.from('saves').update(row).eq('user_id', CLOUD.user.id).eq('revision', CLOUD.rev).select('revision')
+    : await CLOUD.sb.from('saves').insert({ ...row, user_id: CLOUD.user.id }).select('revision');
+  if (res.error) throw res.error;
+  if (!res.data || !res.data.length) throw new Error('La sauvegarde a été modifiée depuis un autre appareil. Recharge la page.');
+  CLOUD.rev = res.data[0].revision; CLOUD.hasRow = true; CLOUD.dirty = false; CLOUD.lastOk = Date.now();
+}
+async function doCreateClub() {
+  const club = $('#cr-club').value.trim() || `${CLOUD.pseudo} Esports`;
   const tag = ($('#cr-tag').value.trim() || club.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'CLB').toUpperCase().slice(0, 4);
-  const err = m => ($('#cr-err').textContent = m);
-  if (name.length < 2 || name.length > 16) return err('Pseudo : 2 à 16 caractères.');
-  if (club.length < 2) return err('Nom du club trop court.');
-  const pr = loadProfiles();
-  if (pr.users[id]) return err('Ce pseudo existe déjà : choisis-le dans la liste des profils.');
-  pr.users[id] = { name, created: Date.now(), lastLogin: Date.now(), clubName: club, tag, color: LOGIN.color, game: LOGIN.game };
-  pr.last = id; saveProfiles(pr);
-  USER = id;
-  S = newGame({ user: id, clubName: club, clubTag: tag, color: LOGIN.color, game: LOGIN.game });
-  initNewClub(LOGIN.game);
-  saveGame(true);
-  startGame(true);
+  if (club.length < 2) return ($('#cr-err').textContent = 'Nom du club trop court.');
+  const btn = $('#cr-submit'); btn.disabled = true; btn.textContent = '☁️ Création…';
+  try {
+    S = newGame({ user: USER, clubName: club, clubTag: tag, color: LOGIN.color, game: LOGIN.game });
+    initNewClub(LOGIN.game);
+    await writeFullSave();
+    startGame(true);
+  } catch (e) { S = null; $('#cr-err').textContent = frErr(e); }
+  finally { btn.disabled = false; btn.textContent = '🚀 Fonder mon club'; }
 }
-function deleteProfile(id) {
-  const pr = loadProfiles(), u = pr.users[id]; if (!u) return;
-  confirmModal(`🗑️ Supprimer « ${esc(u.name)} » ?`, `Le profil et la sauvegarde du club <b>${esc(u.clubName || '')}</b> seront effacés définitivement de ce navigateur.`, 'Supprimer', () => {
-    delete pr.users[id]; if (pr.last === id) pr.last = null; saveProfiles(pr); lsDel(SAVE_PREFIX + id); showLogin(); toast('Profil supprimé.', 'info');
-  }, true);
+async function migrateLocal(id) {
+  const o = oldLocalSaves().find(x => x.id === id); if (!o) return;
+  try {
+    const data = JSON.parse(o.raw); if (!data || data.v !== 2) throw new Error('Sauvegarde locale illisible.');
+    S = normalize(data); S.user = USER;
+    await writeFullSave();
+    try {
+      localStorage.removeItem('ect2_save_' + id);
+      const pr = JSON.parse(localStorage.getItem('ect2_profiles') || 'null');
+      if (pr && pr.users) { delete pr.users[id]; if (Object.keys(pr.users).length) localStorage.setItem('ect2_profiles', JSON.stringify(pr)); else localStorage.removeItem('ect2_profiles'); }
+    } catch (e) { /* ignoré */ }
+    toast('⬆ Partie transférée sur ton compte et effacée de l\'appareil.', 'success');
+    startGame();
+  } catch (e) { S = null; $('#cr-err').textContent = frErr(e); }
 }
-function initLoginEvents() {
-  $('#prof-grid').addEventListener('click', e => {
-    const d = e.target.closest('[data-delprof]'); if (d) { e.stopPropagation(); deleteProfile(d.dataset.delprof); return; }
-    const c = e.target.closest('[data-prof]'); if (c) playProfile(c.dataset.prof);
+function initAuthEvents() {
+  $$('[data-goauth]').forEach(b => b.addEventListener('click', () => showAuth(b.dataset.goauth)));
+  $('#btn-retry-boot').addEventListener('click', () => boot());
+  $('#netlock-retry').addEventListener('click', () => cloudSave(true));
+  $('#btn-club-logout').addEventListener('click', () => doSignOut());
+  $('#form-signin').addEventListener('submit', async e => {
+    e.preventDefault(); const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+    const { data, error } = await CLOUD.sb.auth.signInWithPassword({ email: $('#si-email').value.trim(), password: $('#si-pass').value });
+    btn.disabled = false;
+    if (error) { $('#si-err').textContent = frErr(error); return; }
+    $('#si-pass').value = ''; await afterLogin(data.user);
   });
-  $('#prof-grid').addEventListener('keydown', e => { const c = e.target.closest('[data-prof]'); if (c && e.key === 'Enter') playProfile(c.dataset.prof); });
-  $('#btn-new-prof').addEventListener('click', () => showLogin(true));
-  $('#btn-back-prof').addEventListener('click', () => showLogin(false));
-  $('#cr-games').addEventListener('click', e => { const b = e.target.closest('[data-cgame]'); if (!b) return; LOGIN.game = b.dataset.cgame; renderProfiles(); });
-  $('#cr-colors').addEventListener('click', e => { const b = e.target.closest('[data-ccolor]'); if (!b) return; LOGIN.color = b.dataset.ccolor; renderProfiles(); });
-  $('#form-create').addEventListener('submit', e => { e.preventDefault(); doCreate(); });
+  $('#form-signup').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pseudo = $('#su-pseudo').value.trim(), email = $('#su-email').value.trim(), password = $('#su-pass').value;
+    if (pseudo.length < 2 || pseudo.length > 16) return ($('#su-err').textContent = 'Pseudo : 2 à 16 caractères.');
+    if (password.length < 6) return ($('#su-err').textContent = 'Mot de passe : 6 caractères minimum.');
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true;
+    const { data, error } = await CLOUD.sb.auth.signUp({ email, password, options: { data: { pseudo }, emailRedirectTo: location.origin + location.pathname } });
+    btn.disabled = false;
+    if (error) { $('#su-err').textContent = frErr(error); return; }
+    $('#su-pass').value = '';
+    if (data.session) await afterLogin(data.user);
+    else { $('#si-email').value = email; showAuth('signin', `📧 Compte créé ! Un e-mail de confirmation a été envoyé à <b>${esc(email)}</b>. Clique sur le lien qu'il contient, puis connecte-toi.`); }
+  });
+  $('#form-forgot').addEventListener('submit', async e => {
+    e.preventDefault(); const email = $('#fg-email').value.trim();
+    const { error } = await CLOUD.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (error) { $('#fg-err').textContent = frErr(error); return; }
+    showAuth('signin', `📧 Si un compte existe pour <b>${esc(email)}</b>, un lien de réinitialisation vient d'être envoyé.`);
+  });
+  $('#form-newpass').addEventListener('submit', async e => {
+    e.preventDefault(); const password = $('#np-pass').value;
+    if (password.length < 6) return ($('#np-err').textContent = '6 caractères minimum.');
+    const { data, error } = await CLOUD.sb.auth.updateUser({ password });
+    if (error) { $('#np-err').textContent = frErr(error); return; }
+    RECOVERY = false; $('#np-pass').value = ''; toast('🔑 Mot de passe mis à jour.', 'success');
+    await afterLogin(data.user);
+  });
+  $('#cr-games').addEventListener('click', e => { const b = e.target.closest('[data-cgame]'); if (!b) return; LOGIN.game = b.dataset.cgame; renderClubForm(); });
+  $('#cr-colors').addEventListener('click', e => { const b = e.target.closest('[data-ccolor]'); if (!b) return; LOGIN.color = b.dataset.ccolor; renderClubForm(); });
+  $('#migrate-box').addEventListener('click', e => { const b = e.target.closest('[data-migrate]'); if (b) migrateLocal(b.dataset.migrate); });
+  $('#form-create').addEventListener('submit', e => { e.preventDefault(); doCreateClub(); });
+  window.addEventListener('offline', () => { if (S && CLOUD.user) setNetLock(true); });
+  window.addEventListener('online', () => { if (S && CLOUD.user) cloudSave(true); });
 }
 
 /* ============================== DÉMARRAGE ============================== */
-let loopTimer = null, lastTs = 0, acc = 0, autosaveAcc = 0, EST = null, dispMoney = 0, evOpen = false;
+let loopTimer = null, lastTs = 0, acc = 0, EST = null, dispMoney = 0, evOpen = false;
 function startGame(isNew) {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   Object.assign(UI, { tab: 'home', sub: {}, shopTeam: null, compTeam: null });
@@ -1458,24 +1628,31 @@ function startGame(isNew) {
     1️⃣ <b>Ouvre ton pack de départ</b> : il contient tes premiers joueurs.<br>
     2️⃣ Laisse l'entraînement en <b>🤖 Auto</b> : le staff alterne entraînement, scrims, stream et repos.<br>
     3️⃣ Lance le temps avec <b>▶</b> ou saute directement au <b>⏭ Prochain match</b>.<br>
-    4️⃣ Termine champion de ta division pour <b>monter</b> : Division 2 → ${GAMES[S.startGame].tiers[1]} → ${GAMES[S.startGame].tiers[2]}, puis ${GAMES[S.startGame].mid} et ${GAMES[S.startGame].worlds}.<br>
-    5️⃣ Renforce l'équipe aux <b>enchères du mercato</b> et améliore ta structure pour attirer les meilleurs.</div>
+    4️⃣ Termine champion de ta division pour <b>monter</b> : ${GAMES[S.startGame].tiers.join(' → ')}, puis ${GAMES[S.startGame].mid} et ${GAMES[S.startGame].worlds}.<br>
+    5️⃣ Renforce l'équipe aux <b>enchères du mercato</b> et améliore ta structure pour attirer les meilleurs.<br>
+    ☁️ Ta partie est <b>sauvegardée en continu sur ton compte</b> : reconnecte-toi sur n'importe quel appareil pour la retrouver.</div>
     <div class="acts"><button class="btn primary" id="go-pack">🎁 Ouvrir mon pack de départ</button></div>`, { closable: false }) && ($('#go-pack').onclick = () => { $$('.modal-bg').forEach(m => m.remove()); openPendingPack(); });
   else offlineGains();
   if (S.gameOver) showGameOver();
 }
-function logout() {
+async function logout() {
   if (!S) return;
-  saveGame(true); clearInterval(loopTimer); loopTimer = null;
-  $('#modal-root').innerHTML = ''; $('#toasts').innerHTML = ''; evOpen = false; TQ.length = 0;
-  toast(`👋 Partie de ${S.clubName} sauvegardée.`, 'info');
-  S = null; USER = null; showLogin();
+  const ok = CLOUD.conflict || CLOUD.expired ? true : await cloudSave(true);
+  if (!ok) { confirmModal('⚠️ Sauvegarde impossible', 'La dernière progression n\'a pas pu être envoyée au cloud. Te déconnecter quand même ? Les toutes dernières secondes de jeu seront perdues.', 'Se déconnecter', () => doSignOut(), true); return; }
+  doSignOut('☁️ Partie sauvegardée. À bientôt !');
+}
+async function doSignOut(msg) {
+  clearInterval(loopTimer); loopTimer = null;
+  $('#modal-root').innerHTML = ''; $('#toasts').innerHTML = ''; evOpen = false; TQ.length = 0; setNetLock(false);
+  S = null; USER = null; Object.assign(CLOUD, { user: null, rev: 0, hasRow: false, dirty: false, conflict: false, expired: false, lastOk: 0, fails: 0 });
+  try { await CLOUD.sb.auth.signOut(); } catch (e) { /* déconnexion locale quand même */ }
+  showAuth('signin', msg || '');
 }
 function offlineGains() {
   const mins = (Date.now() - S.lastSaved) / 60000; if (mins < 3 || S.gameOver) return;
   const e = estimates(), passive = e.inc.merch / 7 + e.inc.sponsors / 7;
   const gain = Math.round(passive * Math.min(mins, 480) * .15); if (gain <= 0) return;
-  earn(gain, 'other'); dispMoney = S.money;
+  earn(gain, 'other'); dispMoney = S.money; CLOUD.dirty = true;
   const h = Math.floor(mins / 60), mm = Math.round(mins % 60);
   openModal(`<h2>🌙 Pendant ton absence…</h2><p>Absent <b>${h ? h + ' h ' : ''}${mm} min</b> : ventes de merch et visibilité sponsors ont rapporté <b class="c-green">+${fmtMoney(gain)}</b>.</p><p class="tiny dim">Gains hors-ligne plafonnés à 8 h.</p><div class="acts"><button class="btn primary" data-close>Super !</button></div>`);
 }
@@ -1483,7 +1660,7 @@ function showGameOver() {
   if ($('#gameover')) return;
   openModal(`<div id="gameover"><h2 class="c-red">💀 FAILLITE</h2><p>Après 28 jours dans le rouge, les huissiers ont saisi les PC. <b>${esc(S.clubName)}</b> ferme ses portes.</p>
     <div class="kv"><span>Saisons jouées</span><b>${yearIdx() + 1}</b></div><div class="kv"><span>Trophées</span><b>${S.trophies.length}</b></div><div class="kv"><span>Fans</span><b>${fmtNum(S.fans)}</b></div>
-    <div class="acts"><button class="btn" id="go-export">📤 Exporter</button><button class="btn danger" id="go-logout">Changer de profil</button><button class="btn primary" id="go-restart">🔄 Refonder le club</button></div></div>`, { closable: false });
+    <div class="acts"><button class="btn" id="go-export">📤 Exporter</button><button class="btn danger" id="go-logout">Se déconnecter</button><button class="btn primary" id="go-restart">🔄 Refonder le club</button></div></div>`, { closable: false });
   $('#go-restart').onclick = () => { $('#modal-root').innerHTML = ''; resetSave(); };
   $('#go-logout').onclick = () => logout();
   $('#go-export').onclick = () => downloadExport();
@@ -1491,17 +1668,17 @@ function showGameOver() {
 function resetSave() {
   const keep = { user: USER, clubName: S.clubName, clubTag: S.clubTag, color: S.color, game: S.startGame };
   S = newGame(keep); initNewClub(keep.game); TQ.length = 0; evOpen = false; dispMoney = S.money; acc = 0;
-  saveGame(true); EST = estimates(); UI.tab = 'home'; renderAll();
+  CLOUD.dirty = true; cloudSave(true); EST = estimates(); UI.tab = 'home'; renderAll();
   toast('🔄 Nouveau départ ! Ouvre ton pack de départ.', 'info');
   openPendingPack();
 }
-function exportString() { return JSON.stringify({ format: 'ect-save', version: 2, user: USER, exportedAt: new Date().toISOString(), data: S }); }
+function exportString() { return JSON.stringify({ format: 'ect-save', version: 2, user: CLOUD.pseudo, exportedAt: new Date().toISOString(), data: S }); }
 function exportCode() { return btoa(unescape(encodeURIComponent(exportString()))); }
 function downloadExport() {
   try {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportString()], { type: 'application/json' }));
-    a.download = `esport-club-${USER}-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('📤 Sauvegarde téléchargée.', 'success');
+    a.download = `esport-club-${CLOUD.pseudo}-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('📤 Copie de secours téléchargée.', 'success');
   } catch (e) { toast('Export impossible.', 'danger'); }
 }
 function parseImport(text) {
@@ -1516,9 +1693,9 @@ function parseImport(text) {
 function applyImport(text) {
   try {
     const data = parseImport(text);
-    confirmModal('📥 Importer cette sauvegarde ?', `Club « <b>${esc(data.clubName || '?')}</b> » · ${dateLabel(data.day).long} · ${fmtMoney(data.money)}.<br>La progression actuelle de ce profil sera <b>remplacée</b>.`, 'Importer', () => {
+    confirmModal('📥 Importer cette sauvegarde ?', `Club « <b>${esc(data.clubName || '?')}</b> » · ${dateLabel(data.day).long} · ${fmtMoney(data.money)}.<br>La progression actuelle de ton compte sera <b>remplacée</b> dans le cloud.`, 'Importer', () => {
       S = normalize(data); S.user = USER; TQ.length = 0; dispMoney = S.money; acc = 0;
-      saveGame(true); EST = estimates(); UI.tab = 'home'; renderAll(); toast('📥 Sauvegarde importée !', 'success');
+      CLOUD.dirty = true; saveGame(false); EST = estimates(); UI.tab = 'home'; renderAll();
     });
   } catch (e) { toast('Import impossible : ' + e.message, 'danger'); }
 }
@@ -1637,7 +1814,8 @@ function renderHeader(force) {
   const nd = nextMatchDay() - S.day;
   $('#h-phase').textContent = `${phaseOf(doyOf()).name} · prochain match ${nd <= 0 ? 'aujourd\'hui' : nd === 1 ? 'demain' : `dans ${nd} j`}`;
   $('#h-daybar').style.width = acc / DAY_MS * 100 + '%';
-  if (force) { $('#h-club').textContent = S.clubName; const lg = $('#h-logo'); lg.textContent = S.clubTag; lg.style.setProperty('--c', S.color); $('#h-user').textContent = loadProfiles().users[USER]?.name || USER; }
+  if (force) { $('#h-club').textContent = S.clubName; const lg = $('#h-logo'); lg.textContent = S.clubTag; lg.style.setProperty('--c', S.color); $('#h-user').textContent = CLOUD.pseudo; }
+  const cb = cloudBadge(); if (cb !== renderHeader.cb) { $('#h-cloud').innerHTML = cb; renderHeader.cb = cb; }
   const lvl = repLevel();
   $('#h-rep').textContent = `⭐ ${REP_LEVELS[lvl].name} (niv. ${lvl})${S.debtDays > 0 ? ` · 🚨 Faillite dans ${28 - S.debtDays} j` : ''}`;
   $$('.speed .btn[data-v]').forEach(b => { const v = +b.dataset.v; b.classList.toggle('on', v === 0 ? S.paused : (!S.paused && S.speed === v)); });
@@ -2019,25 +2197,26 @@ function vBank() {
 
 /* ============================== PROFIL ============================== */
 function vProfile() {
-  const u = loadProfiles().users[USER] || {}, pt = Math.round(S.playtimeMs / 60000);
-  return `<div class="grid two"><section class="card"><h3>👤 Profil</h3>
-    <div class="row" style="gap:14px"><div class="logo" style="--c:${S.color};width:56px;height:56px">${esc(S.clubTag)}</div><div><b style="font-size:18px">${esc(u.name || USER)}</b><div class="muted">${esc(S.clubName)}</div><div class="tiny dim">Créé le ${new Date(u.created || S.created).toLocaleDateString('fr-FR')}</div></div></div>
-    <div class="mt12"><div class="kv"><span>Temps de jeu</span><b>${Math.floor(pt / 60)} h ${pt % 60} min</b></div><div class="kv"><span>Date en jeu</span><b>${dateLabel(S.day).long}</b></div><div class="kv"><span>Dernière sauvegarde</span><b>${new Date(S.lastSaved).toLocaleTimeString('fr-FR')}</b></div></div>
-    <div class="row wrap mt12"><button class="btn primary" data-act="saveNow">💾 Sauvegarder</button><button class="btn danger" data-act="logout">⎋ Changer de profil</button></div>
+  const u = CLOUD.user || {}, pt = Math.round(S.playtimeMs / 60000);
+  return `<div class="grid two"><section class="card"><h3>👤 Compte</h3>
+    <div class="row" style="gap:14px"><div class="logo" style="--c:${S.color};width:56px;height:56px">${esc(S.clubTag)}</div><div><b style="font-size:18px">${esc(CLOUD.pseudo)}</b><div class="muted">${esc(S.clubName)}</div><div class="tiny dim">${esc(u.email || '')}</div></div></div>
+    <div class="mt12"><div class="kv"><span>Sauvegarde</span><b>${cloudBadge()}</b></div><div class="kv"><span>Temps de jeu</span><b>${Math.floor(pt / 60)} h ${pt % 60} min</b></div><div class="kv"><span>Date en jeu</span><b>${dateLabel(S.day).long}</b></div></div>
+    <div class="row wrap mt12"><button class="btn primary" data-act="saveNow">☁️ Sauvegarder maintenant</button><button class="btn" data-act="changePass">🔑 Mot de passe</button><button class="btn danger" data-act="logout">⎋ Se déconnecter</button></div>
+    <p class="tiny dim">Ta partie est enregistrée uniquement sur ton compte, en continu (quelques secondes après chaque changement). Reconnecte-toi sur n'importe quel appareil pour la retrouver. Sans connexion Internet, le jeu se met en pause.</p>
     <h3 class="mt16">⚙️ Options</h3>
     <div class="field"><label>Affichage des matchs</label><div class="row wrap">${[['all', 'Tous en direct'], ['big', 'Playoffs & international seulement'], ['none', 'Résumés uniquement']].map(([v, n]) => `<button class="btn sm ${S.settings.live === v ? 'on' : ''}" data-act="setLive" data-v="${v}">${n}</button>`).join('')}</div></div>
     <div class="row"><button class="btn sm" data-act="toggleGuide">${S.settings.guide ? 'Masquer' : 'Afficher'} le guide « Premiers pas »</button></div>
     <h3 class="mt16">⚠️ Zone dangereuse</h3><button class="btn danger" data-act="resetSave">🔄 Recommencer le club à zéro</button></section>
-  <section class="card"><h3>📤 Exporter</h3><p class="small muted">Pour jouer sur un autre appareil ou garder une copie.</p><div class="row wrap"><button class="btn" data-act="exportFile">⬇️ Fichier .json</button><button class="btn" data-act="exportCopy">📋 Copier le code</button></div>
-    <h3 class="mt16">📥 Importer</h3><p class="small muted">Remplace la progression de ce profil.</p><label class="btn">📂 Choisir un fichier<input type="file" id="imp-file" accept=".json,application/json,text/plain" class="hidden"></label>
-    <textarea class="input mt8" id="imp-text" placeholder="…ou colle un code de sauvegarde ici"></textarea><button class="btn primary mt8" data-act="importText">📥 Importer le code</button>
+  <section class="card"><h3>📤 Copie de secours</h3><p class="small muted">Optionnel : télécharge une copie de ta partie (fichier ou code), par exemple avant de recommencer.</p><div class="row wrap"><button class="btn" data-act="exportFile">⬇️ Fichier .json</button><button class="btn" data-act="exportCopy">📋 Copier le code</button></div>
+    <h3 class="mt16">📥 Restaurer une copie</h3><p class="small muted">Remplace la progression de ton compte dans le cloud.</p><label class="btn">📂 Choisir un fichier<input type="file" id="imp-file" accept=".json,application/json,text/plain" class="hidden"></label>
+    <textarea class="input mt8" id="imp-text" placeholder="…ou colle un code de sauvegarde ici"></textarea><button class="btn primary mt8" data-act="importText">📥 Restaurer le code</button>
     <h3 class="mt16">⌨️ Raccourcis</h3><div class="tiny muted"><b>Espace</b> pause · <b>1/2/3</b> vitesse · <b>N</b> prochain match · <b>Échap</b> fermer</div></section></div>`;
 }
 
 /* ============================== ACTIONS ============================== */
 const findPlayer = id => S.players.find(p => p.id === id);
 const findTeam = id => S.teams.find(t => t.id === id);
-function refresh() { EST = estimates(); renderView(); renderHeader(); }
+function refresh() { CLOUD.dirty = true; EST = estimates(); renderView(); renderHeader(); }
 function skipToNextMatch() {
   if (S.gameOver || S.pendingPacks.length) { if (S.pendingPacks.length) { toast('Ouvre d\'abord ton pack de départ !', 'warn'); openPendingPack(); } return; }
   if (evOpen || TQ.length) return;
@@ -2068,7 +2247,12 @@ const ACT = {
   goto(d, el, e) { if (e) e.preventDefault(); UI.tab = d.tab; if (d.sub) UI.sub[d.tab] = d.sub; if (d.g) { UI.mk.game = d.g; UI.sub.recruit = 'market'; } if (d.team) UI.shopTeam = d.team; window.scrollTo({ top: 0 }); renderView(); },
   speed(d) { const v = +d.v; if (S.gameOver) return; if (S.pendingPacks.length && v) { openPendingPack(); return; } if (v === 0) S.paused = !S.paused; else { S.speed = v; S.paused = false; } renderHeader(); if (UI.tab === 'home') renderView(); },
   skip() { skipToNextMatch(); },
-  logout() { confirmModal('⎋ Changer de profil ?', 'La partie est sauvegardée automatiquement.', 'Continuer', logout); },
+  logout() { confirmModal('⎋ Se déconnecter ?', 'Ta partie est sauvegardée dans le cloud avant la déconnexion.', 'Se déconnecter', logout); },
+  changePass() {
+    const m = openModal(`<h2>🔑 Changer de mot de passe</h2><div class="field"><label>Nouveau mot de passe (6 caractères min.)</label><input class="input" type="password" id="cp-pass" autocomplete="new-password"></div><div class="err" id="cp-err"></div><div class="acts"><button class="btn" data-close>Annuler</button><button class="btn primary" id="cp-ok">Enregistrer</button></div>`);
+    $('#cp-pass', m.el).focus();
+    $('#cp-ok', m.el).onclick = async () => { const password = $('#cp-pass', m.el).value; if (password.length < 6) { $('#cp-err', m.el).textContent = '6 caractères minimum.'; return; } const { error } = await CLOUD.sb.auth.updateUser({ password }); if (error) { $('#cp-err', m.el).textContent = frErr(error); return; } m.close(); toast('🔑 Mot de passe mis à jour.', 'success'); };
+  },
   openPack() { openPendingPack(); },
   hideGuide() { S.settings.guide = false; renderView(); },
   toggleGuide() { S.settings.guide = !S.settings.guide; renderView(); },
@@ -2134,6 +2318,7 @@ function initGlobalEvents() {
     const el = e.target.closest('[data-act]'); if (!el || !S) return;
     const fn = ACT[el.dataset.act]; if (!fn || el.disabled) return;
     fn(el.dataset, el, e);
+    if (!['tab', 'sub', 'goto', 'compTeam', 'shopTeam', 'mkGame', 'logout', 'saveNow', 'exportFile', 'exportCopy', 'changePass'].includes(el.dataset.act)) CLOUD.dirty = true;
   });
   const mkInput = e => {
     if (!S || !e.target.id || !e.target.id.startsWith('mk-')) return;
@@ -2153,8 +2338,8 @@ function initGlobalEvents() {
     else if (['1', '2', '3'].includes(e.key)) ACT.speed({ v: e.key });
     else if (e.key === 'n' || e.key === 'N') skipToNextMatch();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(true); });
-  window.addEventListener('beforeunload', () => saveGame(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S && CLOUD.dirty) cloudSave(true); });
+  window.addEventListener('beforeunload', e => { if (S && CLOUD.user && (CLOUD.dirty || CLOUD.saving)) { cloudSave(true); e.preventDefault(); e.returnValue = ''; } });
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (S && UI.tab === 'home') drawCharts(); }, 150); });
 }
 
@@ -2163,22 +2348,23 @@ function tick() {
   const now = performance.now(), dt = Math.min(1000, now - lastTs); lastTs = now;
   if (!S) return;
   S.playtimeMs += dt;
-  const blocked = S.paused || S.gameOver || evOpen || TQ.length > 0 || S.pendingPacks.length > 0;
+  const blocked = S.paused || S.gameOver || evOpen || TQ.length > 0 || S.pendingPacks.length > 0 || CLOUD.lock || CLOUD.conflict || CLOUD.expired;
   if (!blocked) {
     acc += dt * S.speed; let n = 0;
     while (acc >= DAY_MS && n < 3) { acc -= DAY_MS; advanceDay(); n++; if (TQ.length || S.gameOver) { acc = 0; break; } }
-    if (n) { EST = estimates(); requestRender(); }
+    if (n) { CLOUD.dirty = true; EST = estimates(); requestRender(); }
   }
   if (TQ.length && !evOpen) showNextEvent();
-  autosaveAcc += dt; if (autosaveAcc >= 15000) { autosaveAcc = 0; saveGame(true); }
+  // Sauvegarde cloud continue (au plus toutes les 5 s) ; en cas de coupure, nouvel essai toutes les 5 s
+  if (CLOUD.user && !CLOUD.saving && (CLOUD.dirty || CLOUD.lock) && Date.now() - CLOUD.lastTry >= 5000) cloudSave(CLOUD.lock);
   renderHeader();
 }
 
 /* ============================== TESTS / LANCEMENT ============================== */
 window.ECT = { state: () => S, advance(n) { QUIET = true; for (let i = 0; i < n; i++) advanceDay(); QUIET = false; TQ.length = 0; EST = estimates(); renderView(); } };
-initLoginEvents();
+initAuthEvents();
 initGlobalEvents();
-showLogin();
+boot();
 </script>
 </body>
 </html>
