@@ -615,9 +615,7 @@ const RARITY = [
   { id: 'bronze', name: 'Bronze', min: 0 }, { id: 'silver', name: 'Argent', min: 50 }, { id: 'gold', name: 'Or', min: 60 }, { id: 'elite', name: 'Élite', min: 70 }
 ];
 const PACKS = {
-  starter: { name: 'Pack de départ', icon: '🎁', desc: 'Une équipe complète d\'amateurs, un joueur par rôle.', price: 0 },
-  academy: { name: 'Pack Académie', icon: '🌱', desc: '2 jeunes talents (16-18 ans) à fort potentiel. Contrats de 2 saisons.', price: 4000, cd: 28 },
-  scout: { name: 'Pack Scouting', icon: '🔭', desc: '1 joueur confirmé (Argent à Élite), contrat d\'une saison.', price: 25000, cd: 42 }
+  starter: { name: 'Pack de départ', icon: '🎁', desc: 'Une équipe complète d\'amateurs, un joueur par rôle.', price: 0 }
 };
 
 const OBJECTIVES = [
@@ -652,7 +650,7 @@ function emptyLedger() {
   return { in: { stream: 0, merch: 0, sponsors: 0, league: 0, prizes: 0, transfers: 0, other: 0 }, out: { salaries: 0, staff: 0, rent: 0, bills: 0, leisure: 0, gear: 0, build: 0, recruit: 0, travel: 0, loan: 0, other: 0 } };
 }
 const IN_LABELS = { stream: 'Streaming', merch: 'Merch', sponsors: 'Sponsors', league: 'Revenus de ligue', prizes: 'Cashprizes', transfers: 'Transferts', other: 'Divers' };
-const OUT_LABELS = { salaries: 'Salaires joueurs', staff: 'Salaires staff', rent: 'Loyer', bills: 'Électricité & Internet', leisure: 'Entretien loisirs', gear: 'Matériel', build: 'Locaux & aménagements', recruit: 'Recrutement & packs', travel: 'Déplacements', loan: 'Remboursement prêt', other: 'Divers' };
+const OUT_LABELS = { salaries: 'Salaires joueurs', staff: 'Salaires staff', rent: 'Loyer', bills: 'Électricité & Internet', leisure: 'Entretien loisirs', gear: 'Matériel', build: 'Locaux & aménagements', recruit: 'Recrutement', travel: 'Déplacements', loan: 'Remboursement prêt', other: 'Divers' };
 
 function newGame(o) {
   return {
@@ -664,7 +662,7 @@ function newGame(o) {
     infra: { net: 0, power: 0, clim: 0 }, merch: 0, marketingCd: { post: 0, video: 0, event: 0 },
     pop: Object.fromEntries(GAME_ORDER.map(g => [g, GAMES[g].basePop])),
     teams: [], players: [], manager: null, market: {}, bids: [], leagues: {},
-    pendingPacks: [], packCd: { academy: 0, scout: 0 },
+    pendingPacks: [],
     staffPool: { coaches: [], managers: [] }, sponsors: [], offers: [], loan: null,
     inbox: [], log: [], history: [], ledger: emptyLedger(), lastLedger: null,
     trophies: [], results: [], objectives: {},
@@ -920,23 +918,19 @@ function marketChurn() {
 }
 
 /* ============================== PACKS ============================== */
-function rollPackOvr(type) {
+function rollPackOvr() {
   const r = Math.random();
-  if (type === 'starter') return r < .62 ? rnd(40, 49.4) : r < .92 ? rnd(50, 58) : r < .99 ? rnd(60, 67) : rnd(70, 74);
-  if (type === 'academy') return r < .7 ? rnd(38, 49) : r < .95 ? rnd(50, 56) : rnd(60, 64);
-  return r < .6 ? rnd(55, 63) : r < .92 ? rnd(63, 70) : rnd(70, 79);
+  return r < .62 ? rnd(40, 49.4) : r < .92 ? rnd(50, 58) : r < .99 ? rnd(60, 67) : rnd(70, 74);
 }
 function generatePack(type, game) {
   const G = GAMES[game], out = [];
-  if (type === 'starter') for (const role of G.roles) out.push(genPlayer(game, rollPackOvr('starter'), { role }));
-  else if (type === 'academy') for (let i = 0; i < 2; i++) out.push(genPlayer(game, rollPackOvr('academy'), { youth: true }));
-  else out.push(genPlayer(game, rollPackOvr('scout')));
-  for (const p of out) { p.salary = Math.round(p.ask * (type === 'academy' ? .8 : .9)); p.contractEnd = yearIdx() + (type === 'scout' ? 0 : 1); }
+  for (const role of G.roles) out.push(genPlayer(game, rollPackOvr(), { role }));
+  for (const p of out) { p.salary = Math.round(p.ask * .9); p.contractEnd = yearIdx() + 1; }
   return out;
 }
 function packRoom(type, game) {
   const t = S.teams.find(x => x.game === game); if (!t) return 'Section non ouverte';
-  const n = type === 'starter' ? GAMES[game].size : type === 'academy' ? 2 : 1;
+  const n = GAMES[game].size;
   if (playersOf(t).length + n > rosterMax(t)) return 'Effectif complet';
   if (seatsUsed() + n > LOCALS[S.local].seats) return 'Pas assez de postes';
   return '';
@@ -1806,7 +1800,7 @@ function vTeams() {
 function vRecruit() {
   const sub = UI.sub.recruit || 'market';
   const nb = S.bids.filter(b => b.status === 'open').length;
-  return `${subtabs('recruit', [['market', '🔁 Mercato (enchères)'], ['bids', `🔨 Mes négociations${nb ? ' (' + nb + ')' : ''}`], ['packs', '🃏 Packs']], 'market')}${sub === 'bids' ? vBids() : sub === 'packs' ? vPacks() : vMarket()}`;
+  return `${subtabs('recruit', [['market', '🔁 Mercato (enchères)'], ['bids', `🔨 Mes négociations${nb ? ' (' + nb + ')' : ''}`], ['packs', `🎁 Packs de départ${S.pendingPacks.length ? ' (' + S.pendingPacks.length + ')' : ''}`]], 'market')}${sub === 'bids' ? vBids() : sub === 'packs' ? vPacks() : vMarket()}`;
 }
 function vMarket() {
   const mk = UI.mk; if (!mk.game || !GAMES[mk.game]) mk.game = (S.teams[0] || {}).game || 'lol';
@@ -1896,10 +1890,8 @@ function vBids() {
 }
 function vPacks() {
   const pend = S.pendingPacks;
-  return `${pend.length ? `<div class="card mb8" style="margin-bottom:14px"><h3>🎁 Packs à ouvrir</h3>${pend.map(pk => `<div class="tip good"><span class="ti">🎁</span><span>Pack de départ ${GAMES[pk.game].icon} ${GAMES[pk.game].name}</span><button class="btn sm primary" data-act="openPack">Ouvrir</button></div>`).join('')}</div>` : ''}
-  <div class="infobox small" style="margin-bottom:14px">🃏 Les packs donnent des joueurs <b>sans enchère</b>. Le pack de départ est offert à l'ouverture de chaque section. Les autres packs servent de coup de pouce ponctuel : le vrai recrutement se fait au mercato.</div>
-  <div class="pack-shop">${['academy', 'scout'].map(type => { const P = PACKS[type], cd = S.packCd[type] - S.day; return `<div class="pack-box"><span class="pk">${P.icon}</span><b style="font-size:16px">${P.name}</b><span class="small muted">${P.desc}</span><div class="price">${fmtMoney(P.price)}</div>
-    <div class="row wrap">${S.teams.map(t => { const why = cd > 0 ? `Dispo dans ${cd} j` : S.money < P.price ? 'Fonds insuffisants' : packRoom(type, t.game); return `<button class="btn xs ${why ? '' : 'primary'}" data-act="buyPack" data-type="${type}" data-g="${t.game}" ${why ? `disabled title="${esc(why)}"` : ''}>${GAMES[t.game].icon} ${why ? '🔒 ' + why : 'Acheter pour ' + GAMES[t.game].short}</button>`; }).join('')}</div></div>`; }).join('')}</div>`;
+  return `<div class="infobox small" style="margin-bottom:14px">🎁 Chaque nouvelle section de jeu reçoit un <b>pack de départ gratuit</b> : une équipe complète d'amateurs, un joueur par rôle. Ensuite, tous les recrutements se font aux <b>enchères du mercato</b>.</div>
+  <div class="card"><h3>🎁 Packs à ouvrir</h3>${pend.length ? pend.map(pk => `<div class="tip good"><span class="ti">🎁</span><span>Pack de départ ${GAMES[pk.game].icon} ${GAMES[pk.game].name}</span><button class="btn sm primary" data-act="openPack">Ouvrir</button></div>`).join('') : '<div class="empty">Aucun pack en attente. Ouvre une nouvelle section (Club → Sections de jeux) pour en recevoir un.</div>'}</div>`;
 }
 
 /* ============================== COMPÉTITIONS ============================== */
@@ -2078,10 +2070,6 @@ const ACT = {
   skip() { skipToNextMatch(); },
   logout() { confirmModal('⎋ Changer de profil ?', 'La partie est sauvegardée automatiquement.', 'Continuer', logout); },
   openPack() { openPendingPack(); },
-  buyPack(d) {
-    const P = PACKS[d.type]; if (S.money < P.price || S.packCd[d.type] > S.day || packRoom(d.type, d.g)) return;
-    spend(P.price, 'recruit'); S.packCd[d.type] = S.day + P.cd; showPackOpening(d.type, d.g);
-  },
   hideGuide() { S.settings.guide = false; renderView(); },
   toggleGuide() { S.settings.guide = !S.settings.guide; renderView(); },
   setLive(d) { S.settings.live = d.v; renderView(); },
