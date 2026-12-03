@@ -346,6 +346,7 @@ h2 .pface{display:inline-block;vertical-align:middle;margin-right:6px}
 .pface.photo{position:relative;box-shadow:0 0 0 2px var(--jr),0 0 0 3px rgba(0,0,0,.4)}
 .pface.photo img{width:100%;height:100%;object-fit:cover;display:block}
 .pface.photo .fb{display:none}.pface.photo.nophoto img{display:none}.pface.photo.nophoto .fb{display:block;width:100%;height:100%}
+.credits{margin-top:18px;opacity:.6}.credits summary{cursor:pointer;font-size:11px;color:var(--dim)}.credits[open]{opacity:1}
 #netlock{position:fixed;inset:0;z-index:400;background:rgba(3,5,12,.88);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px}
 #auth-msg{margin-bottom:12px}
 @media (max-width:640px){.sticky{position:static}.toast{font-size:12px;padding:8px 10px}#toasts .toast:nth-child(n+3){display:none}.nextmatch{grid-template-columns:1fr;text-align:center}.flip{width:136px;height:206px}}
@@ -1011,7 +1012,7 @@ function itemArt(it) {
 function artBox(it, w) {
   const ph = photoOf(it), st = w ? ` style="width:${w}px;flex:none"` : '';
   if (!ph) return `<div class="iart"${st}>${itemArt(it)}</div>`;
-  return `<div class="iart photo"${st} title="${esc(itemLabel(it))} — photo : ${esc(ph.by || 'Wikimedia Commons')} (${esc(ph.lic || 'licence libre')})${ph.exact ? '' : ' · modèle illustratif'}"><img src="${esc(ph.u)}" alt="${esc(itemLabel(it))}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nophoto')"><span class="fb">${itemArt(it)}</span>${ph.exact ? '' : '<span class="ph-tag">photo d\'illustration</span>'}</div>`;
+  return `<div class="iart photo"${st} title="${esc(itemLabel(it))}"><img src="${esc(ph.u)}" alt="${esc(itemLabel(it))}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nophoto')"><span class="fb">${itemArt(it)}</span>${ph.exact ? '' : '<span class="ph-tag">photo d\'illustration</span>'}</div>`;
 }
 
 /* ============================== PHOTOS RÉELLES (Wikimedia Commons, licences libres) ============================== */
@@ -3255,7 +3256,7 @@ function vProfile() {
     <h3 class="mt16">📥 Restaurer une copie</h3><p class="small muted">Remplace la progression de ton compte dans le cloud.</p><label class="btn">📂 Choisir un fichier<input type="file" id="imp-file" accept=".json,application/json,text/plain" class="hidden"></label>
     <textarea class="input mt8" id="imp-text" placeholder="…ou colle un code de sauvegarde ici"></textarea><button class="btn primary mt8" data-act="importText">📥 Restaurer le code</button>
     <h3 class="mt16">⌨️ Raccourcis</h3><div class="tiny muted"><b>Espace</b> pause · <b>1/2/3</b> vitesse · <b>N</b> prochain match · <b>Échap</b> fermer</div></section></div>
-  <section class="card section-gap"><h3>📸 Crédits photos</h3>${photoCredits()}</section>`;
+  <details class="credits section-gap"><summary>Mentions & crédits photos</summary><div class="mt8">${photoCredits()}</div></details>`;
 }
 
 /* ============================== ACTIONS ============================== */
