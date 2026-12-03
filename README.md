@@ -29,6 +29,7 @@ Seul le jeton de connexion Supabase est conservé dans le navigateur ; la partie
 - **Aménagement du local** : décoration, isolation acoustique, studio de stream, salle d'analyse vidéo, chambres, boutique du club ; il suit le club quand il déménage.
 - **Gestion** : entraînement (mode Auto recommandé), moral, fatigue, burnout, cohésion, coachs, manager, loisirs, sponsors, merch, prêt bancaire.
 - **Facile à prendre en main** : conseiller du club, guide « Premiers pas », compte à rebours avant le prochain match, infobulles « ? ».
+- **Interface mobile dédiée** : sur téléphone, barre du haut compacte (club, trésorerie, prochain match et compte à rebours), barre d'onglets en bas de l'écran, sections secondaires repliables, mercato en cartes avec filtres et tri repliés, fenêtres en panneaux du bas. Toutes les options du jeu restent accessibles.
 - **Comptes en ligne (Supabase)** : connexion obligatoire, progression sauvegardée en continu dans le cloud et retrouvée sur n'importe quel appareil. Sans connexion Internet, le jeu se met en pause.
 
 Joueurs, clubs adverses et marques sponsors sont fictifs.
