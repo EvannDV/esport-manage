@@ -331,6 +331,14 @@ h2 .pface{display:inline-block;vertical-align:middle;margin-right:6px}
 .pickrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:9px 11px;border-radius:11px;background:#0b1022;border:1px solid #1b2448}
 .pcard .ptop .pface{border-radius:14px}
 @media (max-width:900px){.srow{grid-template-columns:auto minmax(0,1fr);}.srow>div:nth-child(n+3){grid-column:1/-1}.srow-svg svg{width:100%}.srow>div:last-child{justify-content:flex-start!important}.editor{grid-template-columns:1fr}.pickrow{grid-template-columns:1fr;}}
+.iart svg{width:100%;height:auto;display:block;border-radius:9px}
+.item .iart{margin:-2px -2px 4px}
+.pickrow{grid-template-columns:84px minmax(0,1fr) auto auto}
+.slotrow{grid-template-columns:66px minmax(0,1fr) auto}
+.props{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.prop{border:1px solid var(--line);border-radius:14px;padding:12px;background:#0b1022;display:flex;flex-direction:column;min-width:0}
+.prop.cur{border-color:var(--green);box-shadow:0 0 18px rgba(16,185,129,.18)}
+@media (max-width:900px){.props{grid-template-columns:1fr}.pickrow{grid-template-columns:70px minmax(0,1fr)}.pickrow>.price,.pickrow>.row{grid-column:2}}
 #netlock{position:fixed;inset:0;z-index:400;background:rgba(3,5,12,.88);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px}
 #auth-msg{margin-bottom:12px}
 @media (max-width:640px){.sticky{position:static}.toast{font-size:12px;padding:8px 10px}#toasts .toast:nth-child(n+3){display:none}.nextmatch{grid-template-columns:1fr;text-align:center}.flip{width:136px;height:206px}}
@@ -877,7 +885,7 @@ function setupStats(p) {
 }
 const gearMult = st => .95 + st.perf / 100 * .09;
 function refreshSeats() {
-  const cap = LOCALS[S.local].seats, all = S.players.filter(p => p.team);
+  const cap = curLocal().seats, all = S.players.filter(p => p.team);
   all.forEach(ensureSetup);
   const starters = new Set(); for (const t of S.teams) for (const s of lineupOf(t)) if (s.p) starters.add(s.p.id);
   const want = all.filter(p => !p.prefRemote).sort((a, b) => (starters.has(b.id) - starters.has(a.id)) || ovrOf(b) - ovrOf(a));
@@ -938,6 +946,107 @@ function setupSVG(p) {
   </svg>`;
 }
 
+/* ============================== ILLUSTRATIONS DES PRODUITS ============================== */
+const BRAND_COL = { NVIDIA: '#76b900', AMD: '#ed1c24', Intel: '#0071c5', Sony: '#2d5be3', Microsoft: '#107c10', Logitech: '#00b8fc', Razer: '#44d62c', SteelSeries: '#ff5200', HyperX: '#e31837', ZOWIE: '#c8102e', 'BenQ ZOWIE': '#c8102e', BenQ: '#8b5cf6', 'ASUS ROG': '#ff0029', Alienware: '#00a3e0', Samsung: '#1d4ed8', AOC: '#e60012', Corsair: '#ffd200', 'G.Skill': '#c0c0c0', Kingston: '#c8102e', WD_BLACK: '#9ca3af', Crucial: '#0067b1', NZXT: '#8b5cf6', 'Lian Li': '#a3a3a3', 'Fractal Design': '#e5e7eb', 'Générique': '#6b7280', SCUF: '#ffb300', Victrix: '#e30613', Junkfood: '#ff69b4', Wooting: '#ff7a00', Secretlab: '#dc2626', IKEA: '#0058a3', Flexispot: '#ff6a00', noblechairs: '#d4d4d4', 'Herman Miller x Logitech G': '#e2231a', 'Philips Hue': '#a855f7', Elgato: '#1e90ff', '—': '#6b7280' };
+const ART_CACHE = new Map();
+function itemArt(it) {
+  if (ART_CACHE.has(it.id)) return ART_CACHE.get(it.id);
+  const c = BRAND_COL[it.brand] || '#94a3b8', t = itemTier(it).i, n = it.name, id = 'ia' + it.id;
+  const rgb = `url(#${id}r)`, glow = t >= 3;
+  const hz = (n.match(/(\d{2,3}) Hz/) || [])[1];
+  let g = '';
+  switch (it.slot) {
+    case 'cpu': g = `<rect x="38" y="15" width="44" height="44" rx="4" fill="#0f5132" opacity=".0"/><rect x="36" y="13" width="48" height="48" rx="5" fill="#1f2937"/><rect x="41" y="18" width="38" height="38" rx="3" fill="url(#${id}m)"/>
+      <text x="60" y="36" text-anchor="middle" font-size="7.5" font-weight="800" fill="#1f2937" font-family="Inter,sans-serif">${it.brand === 'Intel' ? 'intel' : it.brand === 'AMD' ? 'AMD' : 'CPU'}</text><text x="60" y="46" text-anchor="middle" font-size="5.2" fill="#374151" font-family="Inter,sans-serif">${esc(n.replace(/\(.*\)/, '').split(' ').slice(-1)[0])}</text><rect x="41" y="52" width="38" height="3" fill="${c}"/>`; break;
+    case 'gpu': g = `<rect x="10" y="20" width="100" height="36" rx="5" fill="#161a23" stroke="${glow ? c : '#2b3142'}" stroke-width="1.2"/>${Array.from({ length: t >= 3 ? 3 : 2 }, (_, i) => { const cx = t >= 3 ? 30 + i * 30 : 40 + i * 40; return `<circle cx="${cx}" cy="38" r="12.5" fill="#0b0d12" stroke="#3a4152"/><circle cx="${cx}" cy="38" r="3" fill="#30384a"/>${[0, 60, 120, 180, 240, 300].map(a => `<path d="M${cx} 38 L${cx + 10 * Math.cos(a * Math.PI / 180)} ${38 + 10 * Math.sin(a * Math.PI / 180)}" stroke="#2a3040" stroke-width="2.4"/>`).join('')}`; }).join('')}
+      <rect x="10" y="20" width="100" height="3" rx="1.5" fill="${t === 4 ? rgb : c}"/><rect x="28" y="56" width="40" height="5" fill="#c9a227"/><text x="104" y="52" text-anchor="end" font-size="5" fill="${c}" font-weight="800" font-family="Inter,sans-serif">${it.brand === 'NVIDIA' ? 'GEFORCE RTX' : it.brand === 'AMD' ? 'RADEON' : 'GPU'}</text>`; break;
+    case 'ram': g = [0, 1].map(k => `<g transform="translate(0 ${k * 22})"><rect x="16" y="16" width="88" height="17" rx="2" fill="${t >= 3 ? '#1f2937' : it.brand === 'Kingston' ? '#111827' : '#374151'}"/>${t >= 3 ? `<rect x="16" y="12" width="88" height="5" rx="2" fill="${rgb}" opacity=".95"/>` : ''}<rect x="20" y="20" width="40" height="3" fill="${c}"/><rect x="16" y="33" width="88" height="3" fill="#c9a227"/></g>`).join(''); break;
+    case 'ssd': g = `<rect x="12" y="30" width="96" height="20" rx="2" fill="${it.brand === 'WD_BLACK' || it.brand === 'Samsung' ? '#0f172a' : '#14532d'}"/><rect x="24" y="34" width="20" height="12" rx="1" fill="#1f2937"/><rect x="50" y="34" width="20" height="12" rx="1" fill="#1f2937"/><rect x="76" y="34" width="14" height="12" rx="1" fill="#1f2937"/><rect x="12" y="34" width="6" height="12" fill="#c9a227"/><circle cx="104" cy="40" r="2.2" fill="#0b0d12"/><text x="60" y="27" text-anchor="middle" font-size="5.5" fill="${c}" font-weight="800" font-family="Inter,sans-serif">${esc(it.brand)}</text>`; break;
+    case 'case': g = `<rect x="34" y="6" width="52" height="68" rx="4" fill="#12141c" stroke="#2b3142"/><rect x="39" y="11" width="30" height="58" rx="2" fill="${glow ? '#0b1020' : '#151a26'}" stroke="#2b3142"/>${glow ? [24, 40, 56].map(y => `<circle cx="54" cy="${y}" r="7" fill="none" stroke="${rgb}" stroke-width="2.2"/>`).join('') : [24, 40, 56].map(y => `<circle cx="54" cy="${y}" r="7" fill="none" stroke="#2f3647" stroke-width="1.6"/>`).join('')}${Array.from({ length: 10 }, (_, i) => `<path d="M74 ${14 + i * 5.5} L81 ${14 + i * 5.5}" stroke="#2b3142"/>`).join('')}<circle cx="77" cy="70" r="1.5" fill="${c}"/>`; break;
+    case 'console': g = /PlayStation 5/.test(n) ? `<path d="M44 72 L48 8 Q60 2 62 10 L60 72Z" fill="#f5f6f8"/><path d="M76 72 L72 8 Q60 2 58 10 L60 72Z" fill="#e8eaee"/><path d="M57 10 L63 10 L62 72 L58 72Z" fill="#111"/><path d="M58 30 L62 30" stroke="#2d5be3" stroke-width="1.6"/>${/Pro/.test(n) ? '<path d="M58 40 L62 40 M58 46 L62 46" stroke="#111" stroke-width="1.2"/>' : ''}`
+      : /Series X/.test(n) ? `<rect x="42" y="8" width="36" height="64" rx="3" fill="#16181d"/><circle cx="60" cy="14" r="8" fill="#0b0d12"/><circle cx="60" cy="14" r="7" fill="none" stroke="#107c10" stroke-width="1.5"/><circle cx="46" cy="66" r="1.6" fill="#e5e7eb"/>`
+      : /Series S/.test(n) ? `<rect x="30" y="24" width="60" height="44" rx="3" fill="#f3f4f6"/><circle cx="68" cy="46" r="13" fill="#111"/><circle cx="68" cy="46" r="11" fill="none" stroke="#374151"/><circle cx="36" cy="62" r="1.5" fill="#111"/>`
+      : `<rect x="20" y="34" width="80" height="22" rx="3" fill="#111318"/><path d="M20 45 L100 45" stroke="#1f2937"/><path d="M58 34 L62 56" stroke="#2d5be3" stroke-width="1.2" opacity=".7"/>`; break;
+    case 'monitor': { const w = 60 + t * 8, x = 60 - w / 2; g = `<rect x="${x}" y="8" width="${w}" height="${w * .56}" rx="2.5" fill="#0b0f19" stroke="#2a3146" stroke-width="${t >= 3 ? .8 : 2.4}"/><rect x="${x + 2.5}" y="10.5" width="${w - 5}" height="${w * .56 - 5}" rx="1" fill="url(#${id}s)"/><path d="M${x + 8} ${8 + w * .4} L${x + w * .4} ${18} L${x + w * .65} ${8 + w * .3} L${x + w - 8} ${15}" stroke="${c}" stroke-width="1.4" fill="none"/><rect x="57" y="${8 + w * .56}" width="6" height="${68 - 8 - w * .56}" fill="#2a3146"/><rect x="44" y="68" width="32" height="4" rx="2" fill="#2a3146"/>${hz ? `<rect x="${x + w - 26}" y="${4 + w * .56 - 10}" width="22" height="9" rx="2" fill="${c}"/><text x="${x + w - 15}" y="${4 + w * .56 - 3.6}" text-anchor="middle" font-size="5.6" font-weight="800" fill="#fff" font-family="Inter,sans-serif">${hz}Hz</text>` : ''}`; break; }
+    case 'mouse': { const white = /SUPERLIGHT|EC2-CW/.test(n); g = `<path d="M60 8 Q82 10 82 40 Q82 72 60 72 Q38 72 38 40 Q38 10 60 8Z" fill="${white ? '#f1f5f9' : '#1b1f2a'}" stroke="${white ? '#cbd5e1' : '#2f3647'}"/><path d="M60 9 L60 32" stroke="${white ? '#cbd5e1' : '#374151'}"/><rect x="57.5" y="16" width="5" height="10" rx="2.5" fill="${white ? '#94a3b8' : '#4b5563'}"/>${it.brand === 'Razer' ? `<circle cx="60" cy="52" r="4" fill="${c}" opacity=".9"/>` : `<rect x="54" y="50" width="12" height="2.4" rx="1.2" fill="${c}"/>`}`; break; }
+    case 'keyboard': { const cols = 13; let keys = ''; for (let r = 0; r < 4; r++) for (let k = 0; k < cols; k++) keys += `<rect x="${12 + k * 7.4}" y="${24 + r * 8}" width="6" height="6" rx="1" fill="${(r === 0 && k === 0) || (t >= 3 && r === 1 && k > 9) ? c : '#2a3040'}"/>`; g = `<rect x="8" y="18" width="104" height="44" rx="4" fill="#12151d" stroke="${t >= 4 ? rgb : '#2b3142'}" stroke-width="${t >= 4 ? 1.6 : 1}"/>${keys}<rect x="30" y="56" width="46" height="4" rx="1" fill="#2a3040"/>`; break; }
+    case 'pad': g = /stick arcade/.test(n) ? `<rect x="14" y="30" width="92" height="36" rx="5" fill="#141821"/><rect x="14" y="30" width="92" height="4" fill="${c}"/><path d="M34 48 L34 22" stroke="#6b7280" stroke-width="3"/><circle cx="34" cy="20" r="7" fill="#e30613"/>${[0, 1, 2, 3].map(k => `<circle cx="${58 + k * 11}" cy="${44 + (k % 2 ? -3 : 0)}" r="4" fill="${['#f43f5e', '#3b82f6', '#22c55e', '#eab308'][k]}"/>`).join('')}`
+      : /leverless/.test(n) ? `<rect x="14" y="20" width="92" height="44" rx="5" fill="#fbcfe8"/>${[[30, 38], [40, 34], [50, 36], [60, 56]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="#fff" stroke="#ec4899"/>`).join('')}${[0, 1, 2, 3].map(k => `<circle cx="${70 + k * 9}" cy="${32 + (k % 2) * 3}" r="4" fill="#ec4899"/>`).join('')}${[0, 1, 2, 3].map(k => `<circle cx="${70 + k * 9}" cy="${44 + (k % 2) * 3}" r="4" fill="#be185d"/>`).join('')}`
+      : (() => { const white = /DualSense/.test(n) && !/Edge/.test(n), black = !white; return `<path d="M30 30 Q60 22 90 30 Q104 34 106 54 Q108 70 96 70 Q88 70 82 60 L38 60 Q32 70 24 70 Q12 70 14 54 Q16 34 30 30Z" fill="${white ? '#f5f6f8' : '#1b1f2a'}" stroke="${white ? '#d1d5db' : '#374151'}"/>${white || /Edge/.test(n) ? '<path d="M44 34 Q60 30 76 34 L72 46 L48 46Z" fill="#111827"/>' : ''}<circle cx="44" cy="52" r="5" fill="${black ? '#0b0d12' : '#374151'}" stroke="#4b5563"/><circle cx="76" cy="52" r="5" fill="${black ? '#0b0d12' : '#374151'}" stroke="#4b5563"/><circle cx="88" cy="40" r="2.6" fill="${c}"/><circle cx="94" cy="45" r="2.6" fill="#9ca3af"/><circle cx="30" cy="42" r="2.4" fill="#9ca3af"/>`; })(); break;
+    case 'headset': g = `<path d="M30 52 Q28 12 60 10 Q92 12 90 52" stroke="#1f2430" stroke-width="7" fill="none"/><path d="M30 52 Q28 12 60 10 Q92 12 90 52" stroke="${c}" stroke-width="1.6" fill="none" opacity=".7"/><rect x="20" y="40" width="20" height="28" rx="8" fill="#151922" stroke="#2f3647"/><rect x="80" y="40" width="20" height="28" rx="8" fill="#151922" stroke="#2f3647"/><rect x="24" y="46" width="12" height="16" rx="5" fill="${t >= 3 ? c : '#252b38'}" opacity=".8"/>${/Stinger|Cloud III|BlackShark|PRO X/.test(n) ? '<path d="M24 64 Q26 76 46 74" stroke="#1f2430" stroke-width="2.4" fill="none"/>' : ''}`; break;
+    case 'desk': { const stand = /assis-debout|motorisé|MAGNUS/.test(n), col = it.brand === 'IKEA' ? (/UPPSPEL/.test(n) ? '#1f2937' : '#f5f5f4') : /—/.test(it.brand) ? '#b98a55' : '#151821'; g = `<rect x="8" y="30" width="104" height="7" rx="2" fill="${col}" stroke="#2b3142"/>${it.brand === 'Secretlab' ? `<rect x="8" y="36" width="104" height="1.6" fill="${rgb}"/>` : ''}${stand ? `<rect x="22" y="37" width="7" height="32" fill="#3f4656"/><rect x="91" y="37" width="7" height="32" fill="#3f4656"/><rect x="14" y="69" width="22" height="3" rx="1.5" fill="#3f4656"/><rect x="84" y="69" width="22" height="3" rx="1.5" fill="#3f4656"/><rect x="96" y="40" width="10" height="6" rx="1.5" fill="#111827"/><circle cx="101" cy="43" r="1.2" fill="${c}"/>` : `<rect x="14" y="37" width="4" height="35" fill="#4b5563"/><rect x="102" y="37" width="4" height="35" fill="#4b5563"/>${it.brand === 'IKEA' && !/UPPSPEL/.test(n) ? '<rect x="80" y="37" width="20" height="35" fill="#e7e5e4" stroke="#a8a29e"/>' : ''}`}`; break; }
+    case 'chair': { const gamer = /HERO|TITAN|racing/i.test(n), mesh = /MARKUS|Embody/.test(n), col = it.brand === 'Secretlab' ? '#111827' : /Embody/.test(n) ? '#6b7280' : /cuisine/.test(n) ? '#a16207' : '#1f2937'; g = /cuisine/.test(n) ? `<rect x="44" y="10" width="32" height="30" rx="3" fill="${col}"/><rect x="40" y="40" width="40" height="7" rx="2" fill="#ca8a04"/><path d="M44 47 L42 74 M76 47 L78 74" stroke="#92400e" stroke-width="3"/>`
+      : `<path d="M${gamer ? 40 : 43} 8 Q60 2 ${gamer ? 80 : 77} 8 L${gamer ? 78 : 75} 46 L${gamer ? 42 : 45} 46Z" fill="${col}" ${mesh ? 'stroke="#9ca3af" stroke-dasharray="1.5 1.5"' : ''}/>${gamer ? `<path d="M40 8 L36 22 L42 30" stroke="${c}" stroke-width="2.4" fill="none"/><path d="M80 8 L84 22 L78 30" stroke="${c}" stroke-width="2.4" fill="none"/><rect x="52" y="12" width="16" height="10" rx="2" fill="${c}" opacity=".85"/>` : ''}${/Embody/.test(n) ? '<path d="M60 10 L60 44" stroke="#e2231a" stroke-width="2"/>' : ''}<rect x="38" y="46" width="44" height="9" rx="3" fill="${col}"/><rect x="58" y="55" width="4" height="12" fill="#4b5563"/><path d="M42 72 L60 66 L78 72 M60 66 L60 74" stroke="#4b5563" stroke-width="2.4" fill="none"/>`; break; }
+    case 'lamp': g = /ScreenBar/.test(n) ? `<rect x="22" y="22" width="76" height="7" rx="3.5" fill="#d1d5db"/><path d="M28 29 L18 70 L102 70 L92 29Z" fill="#fff7d6" opacity=".22"/><rect x="56" y="29" width="8" height="10" fill="#9ca3af"/>`
+      : /Key Light/.test(n) ? `<rect x="34" y="8" width="52" height="36" rx="3" fill="#f8fafc"/><rect x="38" y="12" width="44" height="28" rx="2" fill="#fffbeb"/><path d="M60 44 L60 72 M48 72 L72 72" stroke="#64748b" stroke-width="3"/>`
+      : /Hue/.test(it.brand + ' ' + n) ? `<ellipse cx="60" cy="40" rx="52" ry="30" fill="#a855f7" opacity=".18"/><rect x="34" y="20" width="10" height="46" rx="3" fill="#2a1d3d" stroke="#c084fc"/><rect x="76" y="20" width="10" height="46" rx="3" fill="#2a1d3d" stroke="#c084fc"/><rect x="36" y="22" width="6" height="42" rx="2" fill="#c084fc" opacity=".8"/><rect x="78" y="22" width="6" height="42" rx="2" fill="#f0abfc" opacity=".8"/>`
+      : /TERTIAL/.test(n) ? `<path d="M40 72 L46 42 L76 22" stroke="#9ca3af" stroke-width="3" fill="none"/><path d="M72 14 L90 22 L80 32Z" fill="#9ca3af"/><path d="M84 28 L104 66 L64 66Z" fill="#fef3c7" opacity=".18"/><rect x="30" y="70" width="22" height="4" rx="2" fill="#6b7280"/>`
+      : `<path d="M60 0 L60 22" stroke="#6b7280" stroke-width="2"/><circle cx="60" cy="30" r="9" fill="#fde68a"/><path d="M60 30 L28 76 L92 76Z" fill="#fef3c7" opacity=".12"/>`; break;
+  }
+  const tierCol = ['#475569', '#10b981', '#22d3ee', '#a78bfa', '#f472b6'][t];
+  const svg = `<svg viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg" class="itemart"><defs>
+    <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151b33"/><stop offset="1" stop-color="#0b1022"/></linearGradient>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ec4899"/><stop offset=".33" stop-color="#a855f7"/><stop offset=".66" stop-color="#22d3ee"/><stop offset="1" stop-color="#22c55e"/></linearGradient>
+    <linearGradient id="${id}m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e5e7eb"/><stop offset="1" stop-color="#9ca3af"/></linearGradient>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e3a52"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient>
+    <radialGradient id="${id}g" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="${tierCol}" stop-opacity=".35"/><stop offset="1" stop-color="${tierCol}" stop-opacity="0"/></radialGradient></defs>
+    <rect width="120" height="80" fill="url(#${id}b)"/><rect width="120" height="80" fill="url(#${id}g)"/>${g}</svg>`;
+  ART_CACHE.set(it.id, svg);
+  return svg;
+}
+const artBox = (it, w) => `<div class="iart"${w ? ` style="width:${w}px;flex:none"` : ''}>${itemArt(it)}</div>`;
+
+/* ============================== IMMOBILIER : ANNONCES & AMÉNAGEMENTS ============================== */
+// Plusieurs biens par palier, chacun avec ses forces et ses faiblesses. LOCALS[] sert de catégorie.
+const PROP_ROWS = [
+  // id, cat, nom, ville, m², icône, prix d'installation, loyer/sem, équipes, postes, loisirs, moral/j, fans ×, élec, attractivité, fibre offerte (niveau), plus, moins
+  ['online', 0, '100 % en ligne', 'chez chaque joueur', 0, '🌐', 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 'Aucun frais', 'Pas de cohésion, pas de loisirs, matériel perso'],
+  ['basement', 1, 'Sous-sol aménagé', 'chez les parents', 35, '🏚️', 1500, 80, 1, 5, 1, .1, 1, 15, 2, 0, 'Pas cher du tout', 'Petit, un peu humide'],
+  ['garage', 1, 'Garage reconverti', 'Nantes', 45, '🛠️', 2500, 120, 1, 6, 1, .05, 1, 20, 3, 0, '6 postes', 'Froid l\'hiver'],
+  ['cowork', 1, 'Espace coworking gaming', 'Lille', 40, '🏬', 900, 220, 1, 5, 0, .15, 1.02, 0, 4, 1, 'Fibre et électricité incluses', 'Pas de place pour un espace détente'],
+  ['t3lyon', 2, 'Appartement T3', 'Lyon Part-Dieu', 75, '🏢', 6000, 300, 2, 10, 2, .2, 1.05, 40, 5, 0, 'Bon rapport qualité/prix', '—'],
+  ['loftbdx', 2, 'Loft industriel', 'Bordeaux Chartrons', 120, '🏭', 9000, 380, 2, 12, 3, .25, 1.05, 50, 6, 0, 'Spacieux, 12 postes', 'Loin des grands événements'],
+  ['haussmann', 2, 'Appartement haussmannien', 'Paris 11e', 90, '🗼', 12000, 620, 2, 10, 2, .2, 1.12, 40, 8, 2, 'Visibilité parisienne, fibre pro', 'Loyer élevé'],
+  ['ghmontreuil', 3, 'Gaming House', 'Montreuil', 220, '🏡', 30000, 1100, 3, 18, 4, .5, 1.15, 150, 10, 0, 'Classique et équilibrée', '—'],
+  ['villaaix', 3, 'Villa avec piscine', 'Aix-en-Provence', 280, '🏖️', 45000, 1500, 3, 16, 6, .8, 1.12, 180, 12, 0, 'Moral au top, 6 loisirs', 'Chère, un peu moins de postes'],
+  ['longere', 3, 'Longère rénovée', 'campagne nantaise', 260, '🌾', 22000, 700, 3, 18, 5, .7, 1.05, 130, 8, 0, 'Calme et pas chère', 'Peu de visibilité'],
+  ['ladefense', 4, 'Plateau de bureaux', 'Paris La Défense', 600, '🏙️', 180000, 4800, 4, 30, 5, .8, 1.35, 500, 18, 3, 'Prestige maximal, fibre dédiée', 'Très cher'],
+  ['confluence', 4, 'Locaux pro', 'Lyon Confluence', 550, '🌉', 140000, 3600, 4, 28, 5, .8, 1.25, 450, 15, 0, 'Équilibré', '—'],
+  ['euratech', 4, 'Ancienne usine rénovée', 'Lille Euratechnologies', 700, '🏗️', 120000, 3000, 4, 32, 6, .9, 1.2, 520, 14, 2, '32 postes, écosystème tech', 'Un peu moins prestigieux'],
+  ['saclay', 5, 'Campus Esport', 'Paris-Saclay', 3000, '🏟️', 1500000, 18000, 6, 45, 6, 1.2, 1.55, 1500, 24, 4, 'Le plus prestigieux', 'Extrêmement cher'],
+  ['gerland', 5, 'Arène & campus', 'Lyon Gerland', 2600, '🏟️', 1100000, 14000, 6, 45, 6, 1.2, 1.45, 1400, 22, 3, 'Arène pour vos fans', '—'],
+  ['euromed', 5, 'Campus bord de mer', 'Marseille Euroméditerranée', 2400, '🌊', 1000000, 13000, 6, 40, 6, 1.4, 1.4, 1300, 21, 3, 'Cadre de vie exceptionnel', 'Moins de postes']
+];
+const PROPS = PROP_ROWS.map(([id, cat, name, city, m2, icon, price, rent, teams, seats, leisure, morale, fanMult, elec, attract, netFree, pros, cons]) =>
+  ({ id, cat, name, city, m2, icon, price, rent, teams, seats, leisure, morale, fanMult, elec, attract, netFree, pros, cons, rep: LOCALS[cat].rep, desc: LOCALS[cat].desc }));
+const PROP = Object.fromEntries(PROPS.map(p => [p.id, p]));
+const curLocal = () => PROP[S.prop] || PROPS.find(p => p.cat === S.local) || PROPS[0];
+const netLevel = () => Math.max(S.infra.net, curLocal().netFree || 0);
+
+// Aménagement du local (suit le club quand il déménage)
+const AMEN = [
+  { id: 'deco', name: 'Décoration & ambiance', icon: '🎨', min: 1, desc: 'Un lieu où on a envie d\'être : moral et attractivité.', lv: ['Murs repeints & posters', 'Couleurs du club + néons', 'Mur LED RGB + vitrine à trophées'], costs: [400, 3000, 15000], upkeep: [0, 10, 40], fx: [{ morale: .15, attract: 1 }, { morale: .35, attract: 2 }, { morale: .6, attract: 4 }] },
+  { id: 'sound', name: 'Isolation acoustique', icon: '🔇', min: 1, desc: 'Moins de bruit = plus de concentration : progression et cohésion.', lv: ['Panneaux en mousse', 'Isolation pro', 'Salle insonorisée de compétition'], costs: [600, 5000, 25000], upkeep: [0, 0, 20], fx: [{ train: .03, coh: .1 }, { train: .06, coh: .2 }, { train: .1, coh: .35 }] },
+  { id: 'studio', name: 'Studio de stream', icon: '🎙️', min: 1, desc: 'Fonds verts, micros, caméras : plus de revenus et de fans en stream.', lv: ['Coin stream (fond + micro)', 'Studio équipé (caméras, régie)', 'Studio broadcast pro'], costs: [800, 8000, 40000], upkeep: [5, 40, 150], fx: [{ stream: .1 }, { stream: .25 }, { stream: .45 }] },
+  { id: 'review', name: 'Salle d\'analyse vidéo', icon: '📊', min: 2, desc: 'Revoir les matchs avec le coach : son efficacité grimpe.', lv: ['Grand écran + tableau blanc', 'Salle d\'analyse dédiée', 'Data room + analyste'], costs: [1500, 12000, 50000], upkeep: [0, 30, 900], fx: [{ coach: .1 }, { coach: .25 }, { coach: .4 }] },
+  { id: 'beds', name: 'Chambres', icon: '🛏️', min: 3, desc: 'Dormir sur place, bien récupérer : moins de fatigue.', lv: ['Lits superposés', 'Chambres individuelles', 'Suites de récupération'], costs: [3000, 20000, 80000], upkeep: [20, 80, 250], fx: [{ rest: .5, morale: .05 }, { rest: 1, morale: .15 }, { rest: 1.6, morale: .3 }] },
+  { id: 'shop', name: 'Accueil & boutique du club', icon: '🛍️', min: 4, desc: 'Recevoir les fans et vendre le merch sur place.', lv: ['Accueil soigné', 'Boutique physique', 'Showroom fans'], costs: [5000, 30000, 120000], upkeep: [50, 300, 900], fx: [{ merch: .1, attract: 1 }, { merch: .25, attract: 2 }, { merch: .45, attract: 3 }] }
+];
+const AMEN_MAP = Object.fromEntries(AMEN.map(a => [a.id, a]));
+function amenFx() {
+  const fx = { morale: 0, attract: 0, train: 0, coh: 0, stream: 0, coach: 0, rest: 0, merch: 0 };
+  for (const a of AMEN) { const lv = (S.amen || {})[a.id] || 0; if (!lv || S.local < a.min) continue; for (const [k, v] of Object.entries(a.fx[lv - 1])) fx[k] += v; }
+  return fx;
+}
+const amenUpkeep = () => sum(AMEN.map(a => { const lv = (S.amen || {})[a.id] || 0; return lv && S.local >= a.min ? a.upkeep[lv - 1] : 0; }));
+function propWhy(x) {
+  if (repLevel() < x.rep) return `Notoriété ${REP_LEVELS[x.rep].name}`;
+  if (S.teams.length > x.teams) return `Trop d'équipes (${S.teams.length})`;
+  if (leisureCount() > x.leisure) return `Trop de loisirs (${leisureCount()})`;
+  if (S.money < x.price) return 'Fonds insuffisants';
+  return '';
+}
+
 /* ============================== ÉTAT ============================== */
 let S = null;          // partie du profil actif
 let USER = null;       // identifiant du profil actif
@@ -948,7 +1057,7 @@ function emptyLedger() {
   return { in: { stream: 0, merch: 0, sponsors: 0, league: 0, prizes: 0, transfers: 0, other: 0 }, out: { salaries: 0, staff: 0, rent: 0, bills: 0, leisure: 0, gear: 0, build: 0, recruit: 0, travel: 0, loan: 0, other: 0 } };
 }
 const IN_LABELS = { stream: 'Streaming', merch: 'Merch', sponsors: 'Sponsors', league: 'Revenus de ligue', prizes: 'Cashprizes', transfers: 'Transferts', other: 'Divers' };
-const OUT_LABELS = { salaries: 'Salaires joueurs', staff: 'Salaires staff', rent: 'Loyer', bills: 'Électricité & Internet', leisure: 'Entretien loisirs', gear: 'Matériel', build: 'Locaux & aménagements', recruit: 'Recrutement', travel: 'Déplacements', loan: 'Remboursement prêt', other: 'Divers' };
+const OUT_LABELS = { salaries: 'Salaires joueurs', staff: 'Salaires staff', rent: 'Loyer', bills: 'Électricité & Internet', leisure: 'Entretien loisirs & aménagements', gear: 'Matériel', build: 'Locaux & aménagements', recruit: 'Recrutement', travel: 'Déplacements', loan: 'Remboursement prêt', other: 'Divers' };
 
 function newGame(o) {
   return {
@@ -960,7 +1069,7 @@ function newGame(o) {
     infra: { net: 0, power: 0, clim: 0 }, merch: 0, marketingCd: { post: 0, video: 0, event: 0 },
     pop: Object.fromEntries(GAME_ORDER.map(g => [g, GAMES[g].basePop])),
     teams: [], players: [], manager: null, market: {}, bids: [], leagues: {},
-    pendingPacks: [], stock: [], leisureStaff: {},
+    pendingPacks: [], stock: [], leisureStaff: {}, prop: 'online', amen: {},
     staffPool: { coaches: [], managers: [] }, sponsors: [], offers: [], loan: null,
     inbox: [], log: [], history: [], ledger: emptyLedger(), lastLedger: null,
     trophies: [], results: [], objectives: {},
@@ -987,6 +1096,8 @@ function normalize(s) {
   const deep = (b, o) => { for (const k in b) { if (o[k] === undefined) o[k] = b[k]; else if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k] && typeof o[k] === 'object') deep(b[k], o[k]); } return o; };
   deep(base, s);
   if ((s.v || 2) < 3) migrateV3(s);
+  if (!PROP[s.prop] || (s.prop === 'online' && s.local > 0)) s.prop = PROPS.find(p => p.cat === (s.local || 0)).id;
+  s.amen = s.amen || {};
   for (const t of s.teams) t.scrims = t.scrims || [];
   return s;
 }
@@ -1085,7 +1196,7 @@ function teamPower(t) {
   const st = slots.map(s => setupStats(s.p));
   r.base = avg(slots.map(s => ovrOf(s.p) * (s.off ? .88 : 1)));
   r.gear = avg(st.map(gearMult));
-  r.ping = avg(slots.map(s => INFRA.net.levels[isOnsite(s.p) ? S.infra.net : s.p.home.net].mult));
+  r.ping = avg(slots.map(s => INFRA.net.levels[isOnsite(s.p) ? netLevel() : s.p.home.net].mult));
   r.form = avg(slots.map((s, i) => playerForm(s.p, st[i].comfort)));
   r.onsite = slots.filter(s => isOnsite(s.p)).length / slots.length;
   r.coh = .97 + t.cohesion * .0006;
@@ -1113,15 +1224,15 @@ function repLevel() { const sc = repScore(); let l = 0; REP_LEVELS.forEach((x, i
 function repProgress() { const l = repLevel(); if (l >= 9) return 1; const a = REP_LEVELS[l].min, b = REP_LEVELS[l + 1].min; return clamp((repScore() - a) / (b - a), 0, 1); }
 const sponsorSlots = () => Math.min(6, 1 + Math.floor(repLevel() * .6));
 function billsWeekly() {
-  let e = LOCALS[S.local].elec;
+  let e = curLocal().elec;
   for (const p of S.players) if (p.team && isOnsite(p)) e += 3 + setupStats(p).watts * .014;
   return Math.round(e + INFRA.net.levels[S.infra.net].weekly + INFRA.power.levels[S.infra.power].weekly + INFRA.clim.levels[S.infra.clim].weekly);
 }
 const leisureUpkeep = () => sum(LEISURE.map(l => S.leisure[l.id] ? l.upkeep[S.leisure[l.id] - 1] : 0));
 const leisureCount = () => LEISURE.filter(l => S.leisure[l.id] > 0).length;
 function leisureEffects() { let morale = 0, fatigue = 0, burnout = 0; for (const l of LEISURE) { const lv = S.leisure[l.id]; if (lv) { morale += l.morale[lv - 1]; fatigue += l.fatigue[lv - 1]; burnout += l.burnout[lv - 1]; } } return { morale, fatigue, burnout: clamp(burnout, 0, .9) }; }
-const streamIncomeOf = (p, t) => (12 + p.fans * .005 + .02 * Math.pow(Math.max(0, S.fans), .6)) * S.pop[t.game] * (.7 + p.morale / 330) * (p.trait === 'streamer' ? 1.4 : 1) * (1 + (isOnsite(p) ? setupStats(p).stream : 0));
-const merchDaily = () => .05 * Math.pow(Math.max(0, S.fans), .8) * MERCH[S.merch].mult;
+const streamIncomeOf = (p, t) => (12 + p.fans * .005 + .02 * Math.pow(Math.max(0, S.fans), .6)) * S.pop[t.game] * (.7 + p.morale / 330) * (p.trait === 'streamer' ? 1.4 : 1) * (1 + (isOnsite(p) ? setupStats(p).stream + amenFx().stream : 0));
+const merchDaily = () => .05 * Math.pow(Math.max(0, S.fans), .8) * MERCH[S.merch].mult * (1 + amenFx().merch);
 const stipendOf = t => Math.round(TIERS[t.tier].stipend * GAMES[t.game].prize);
 const managerBonus = () => S.manager ? 1 + S.manager.lvl * .06 : 1;
 function curFocus(t) { return t.focus === 'auto' ? t.autoNow : t.focus; }
@@ -1129,7 +1240,7 @@ function estimates() {
   let stream = 0;
   for (const t of S.teams) for (const p of playersOf(t)) if (p.restDays <= 0 && curFocus(t) === 'stream') stream += streamIncomeOf(p, t);
   const inc = { stream: stream * 7, merch: merchDaily() * 7, sponsors: sum(S.sponsors.map(s => s.weekly)), league: sum(S.teams.map(stipendOf)) };
-  const out = { salaries: totalSalaries(), staff: staffSalaries(), rent: LOCALS[S.local].rent, bills: billsWeekly(), leisure: leisureUpkeep(), loan: S.loan ? Math.min(S.loan.weekly, S.loan.remaining) : 0 };
+  const out = { salaries: totalSalaries(), staff: staffSalaries(), rent: curLocal().rent, bills: billsWeekly(), leisure: leisureUpkeep() + amenUpkeep(), loan: S.loan ? Math.min(S.loan.weekly, S.loan.remaining) : 0 };
   const incWeek = sum(Object.values(inc)), expWeek = sum(Object.values(out));
   return { inc, out, incWeek, expWeek, netWeek: incWeek - expWeek };
 }
@@ -1139,7 +1250,7 @@ const loanMax = () => Math.round(5000 * Math.pow(2.1, repLevel()) / 100) * 100;
 function attractParts(game) {
   const t = S.teams.find(x => x.game === game);
   const parts = [
-    ['Notoriété du club', repLevel() * 5], ['Locaux', LOCALS[S.local].attract], ['Espaces bien-être', leisureCount() * 1.5],
+    ['Notoriété du club', repLevel() * 5], ['Locaux', curLocal().attract], ['Aménagement du local', amenFx().attract], ['Espaces bien-être', leisureCount() * 1.5],
     ['Palmarès', Math.min(10, S.trophies.length * 1.5)], ['Manager', S.manager ? S.manager.lvl : 0]
   ];
   if (t) parts.push(['Niveau de la ligue', t.tier * 7], ['Setups du club', avg(playersOf(t).map(p => isOnsite(p) ? setupStats(p).perf : 0)) * .06], ['Coach', t.coach ? t.coach.lvl * 1.2 : 0]);
@@ -1323,7 +1434,7 @@ function autoFocusFor(t) {
 }
 function dailyUpdate() {
   refreshSeats();
-  const L = LOCALS[S.local], leis = leisureEffects();
+  const L = curLocal(), leis = leisureEffects(), am = amenFx();
   const outage = S.flags.outage === S.day, netDown = S.flags.netDown === S.day;
   let streamIncome = 0, clubFans = 0;
   for (const t of S.teams) {
@@ -1339,7 +1450,7 @@ function dailyUpdate() {
     }
     // Cohésion : bien plus rapide quand l'équipe est réunie au local
     const onsiteShare = tp.ok ? tp.onsite : 0, leader = tp.ok && tp.slots.some(s => s.p.trait === 'leader');
-    t.cohesion = clamp(t.cohesion + (focusT === 'scrim' && scrim ? .8 : focusT === 'train' ? .3 : .1) * (.6 + onsiteShare * .9) * (leader ? 1.3 : 1), 0, 100);
+    t.cohesion = clamp(t.cohesion + (focusT === 'scrim' && scrim ? .8 : focusT === 'train' ? .3 : .1) * (.6 + onsiteShare * .9) * (leader ? 1.3 : 1) * (1 + am.coh * onsiteShare), 0, 100);
     for (const p of ps) {
       const here = isOnsite(p), st = setupStats(p);
       let f = p.restDays > 0 ? 'rest' : focusT;
@@ -1349,7 +1460,7 @@ function dailyUpdate() {
       const fm = (1.25 - st.comfort * .006) * (p.trait === 'zen' ? .85 : 1), pcM = .8 + st.train / 100 * .4;
       const traitM = p.trait === 'worker' ? 1.2 : p.trait === 'raw' ? .8 : 1;
       const ageM = p.age <= 19 ? 1.4 : p.age <= 22 ? 1.1 : p.age <= 25 ? .8 : p.age <= 28 ? .5 : .3;
-      const g = ageM * pcM * (1 + coachM * (here ? 1 : .7)) * traitM * (.6 + p.morale * .006) * (1 - p.fatigue / 160);
+      const g = ageM * pcM * (1 + coachM * (here ? 1 + am.coach : .7)) * traitM * (here ? 1 + am.train : 1) * (.6 + p.morale * .006) * (1 - p.fatigue / 160);
       const rM = clamp((p.potential - p.mech) / 12, 0, 1), rS = clamp((p.potential - p.strat) / 12, 0, 1);
       if (f === 'train') { p.mech += .13 * g * rM; p.strat += .06 * g * rS; p.fatigue += 6 * fm; p.morale -= 1; }
       else if (f === 'scrim') { p.mech += .05 * g * rM; p.strat += (.12 + (scrim.win ? .04 : .02) + (scrim.harder ? .02 : 0)) * g * rS; p.fatigue += 4.5 * fm; p.morale += scrim.win ? 1.2 : -1; }
@@ -1358,8 +1469,8 @@ function dailyUpdate() {
       else p.morale -= .3;
       if (p.restDays > 0) p.restDays--;
       // Loisirs, ambiance du local et éclairage ne profitent qu'aux joueurs présents
-      p.fatigue -= 2 + (here ? leis.fatigue + st.eyes * 10 : 0);
-      p.morale += here ? leis.morale + L.morale + st.mood : 0;
+      p.fatigue -= 2 + (here ? leis.fatigue + st.eyes * 10 + am.rest : 0);
+      p.morale += here ? leis.morale + L.morale + st.mood + am.morale : 0;
       if (p.fatigue > 75) p.morale -= 1.2;
       if (p.promisedStarter && !lineupOf(t).some(s => s.p === p)) p.morale -= .6;
       if (p.age >= 27) p.mech -= .004 * (p.age - 26);
@@ -1412,7 +1523,7 @@ function leagueDay(round, split) {
         L.table[t.id][res.win ? 'w' : 'l']++; L.table[oid][res.win ? 'l' : 'w']++;
         L.table[t.id].mw += res.w; L.table[t.id].ml += res.l; L.table[oid].mw += res.l; L.table[oid].ml += res.w;
         applyMatchToPlayers(t, res.win);
-        if (res.win) { const f = Math.round(TIERS[t.tier].winFans * S.pop[t.game] * LOCALS[S.local].fanMult); S.fans += f; }
+        if (res.win) { const f = Math.round(TIERS[t.tier].winFans * S.pop[t.game] * curLocal().fanMult); S.fans += f; }
         summary.push(`${res.win ? '✅' : '❌'} ${t.name} ${res.w}-${res.l} ${entName(L, oid)}`);
       } else {
         const r = playSeries(entPower(L, a), entPower(L, b), bo, t.game);
@@ -1428,7 +1539,7 @@ function leagueDay(round, split) {
 function rewardPlace(t, kind, place, label, prizeTable, prestTable, fansTable) {
   const k = place === 1 ? 1 : place === 2 ? 2 : place <= 4 ? 3 : place <= 8 ? 5 : 9;
   const G = GAMES[t.game];
-  const prize = Math.round((prizeTable[k] || 0) * G.prize), prest = prestTable[k] || 0, fans = Math.round((fansTable[k] || 0) * S.pop[t.game] * LOCALS[S.local].fanMult);
+  const prize = Math.round((prizeTable[k] || 0) * G.prize), prest = prestTable[k] || 0, fans = Math.round((fansTable[k] || 0) * S.pop[t.game] * curLocal().fanMult);
   earn(prize, 'prizes'); S.prestige += prest; S.fans += fans;
   for (const s of lineupOf(t)) if (s.p) s.p.fans += fans * .06;
   if (place === 1) { S.trophies.push({ kind, game: t.game, team: t.name, day: S.day, name: label }); let wb = 0; for (const sp of S.sponsors) { earn(sp.winBonus, 'sponsors'); wb += sp.winBonus; } if (wb) addLog(`🤝 Bonus de victoire des sponsors : ${fmtMoney(wb)}`, 'success'); }
@@ -1559,9 +1670,9 @@ function refreshStaff() {
 const anyPlayer = () => S.players.filter(p => p.team);
 const EVENTS = [
   { w: 10, cond: () => anyPlayer().length, run() { const p = pick(anyPlayer()); p.morale = clamp(p.morale - 5, 0, 100); const slot = platformOf(p) === 'pc' && PLATFORM[p.game].input === 'kbm' ? 'mouse' : 'pad'; if (isOnsite(p) && p.station.items[slot] && !p.station.broken[slot]) { p.station.broken[slot] = true; notify(`🖱️ ${p.pseudo} a cassé ${slot === 'mouse' ? 'sa souris' : 'sa manette'} du club de rage après une ranked perdue ! (à réparer dans Setups)`, 'warn', '😡'); } else notify(`😡 ${p.pseudo} a cassé ${slot === 'mouse' ? 'sa souris' : 'sa manette'} perso de rage. Moral en baisse.`, 'warn', '😡'); } },
-  { w: 10, cond: () => true, run() { const g = Math.round(Math.max(80, S.fans * rnd(.03, .07)) * LOCALS[S.local].fanMult); S.fans += g; notify(`🐦 Buzz sur X/Twitter : un clip du club tourne partout (+${fmtNum(g)} fans).`, 'success', '🔥'); } },
+  { w: 10, cond: () => true, run() { const g = Math.round(Math.max(80, S.fans * rnd(.03, .07)) * curLocal().fanMult); S.fans += g; notify(`🐦 Buzz sur X/Twitter : un clip du club tourne partout (+${fmtNum(g)} fans).`, 'success', '🔥'); } },
   { w: 6, cond: () => S.local > 0 && anyPlayer().some(isOnsite), run() { const pr = INFRA.power.levels[S.infra.power].protect; if (pr >= 3 || (pr === 2 && chance(.8))) { addLog('⚡ Coupure de courant, l\'onduleur a tout encaissé.', 'success'); return; } S.flags.outage = S.day; notify('⚡ Panne de courant : journée d\'entraînement et de stream perdue.', 'danger', '⚡'); if (pr === 0 && chance(.5)) { const c = anyPlayer().filter(p => isOnsite(p) && p.station.items.gpu); if (c.length) breakStation(pick(c), 'gpu'); } } },
-  { w: 6, cond: () => S.local > 0 && anyPlayer().some(isOnsite), run() { if (!chance(INFRA.net.levels[S.infra.net].outage)) { addLog('🌐 Incident chez l\'opérateur, sans impact grâce à votre connexion.', 'success'); return; } S.flags.netDown = S.day; notify('🌐 Coupure Internet : scrims et streams annulés aujourd\'hui.', 'warn', '📵'); } },
+  { w: 6, cond: () => S.local > 0 && anyPlayer().some(isOnsite), run() { if (!chance(INFRA.net.levels[netLevel()].outage)) { addLog('🌐 Incident chez l\'opérateur, sans impact grâce à votre connexion.', 'success'); return; } S.flags.netDown = S.day; notify('🌐 Coupure Internet : scrims et streams annulés aujourd\'hui.', 'warn', '📵'); } },
   { w: 8, cond: () => anyPlayer().length, run() { const p = pick(anyPlayer()), g = Math.round(p.fans * rnd(.1, .2) + 120); p.fans += g; S.fans += g * .4; notify(`🎬 Action folle de ${p.pseudo} : le clip devient viral (+${fmtNum(g)} fans).`, 'success', '🎥'); } },
   { w: 6, cond: () => anyPlayer().length, run() { const p = pick(anyPlayer()); p.morale = clamp(p.morale - 15, 0, 100); const l = Math.round(S.fans * .02); S.fans = Math.max(0, S.fans - l); notify(`📉 Drama : ${p.pseudo} s'est clashé en stream. Moral −15, −${fmtNum(l)} fans.`, 'danger', '💢'); } },
   { w: 5, cond: () => S.sponsors.length, run() { const sp = pick(S.sponsors), v = Math.round(sp.weekly * .6); earn(v, 'sponsors'); notify(`🎁 ${sp.icon} ${sp.name} verse un bonus de visibilité de ${fmtMoney(v)}.`, 'success', '🎁'); } },
@@ -1615,7 +1726,7 @@ function renewalNotices() {
 
 /* ============================== HEBDO / SAISON ============================== */
 function weeklyUpdate() {
-  spend(totalSalaries(), 'salaries'); spend(staffSalaries(), 'staff'); spend(LOCALS[S.local].rent, 'rent'); spend(billsWeekly(), 'bills'); spend(leisureUpkeep(), 'leisure');
+  spend(totalSalaries(), 'salaries'); spend(staffSalaries(), 'staff'); spend(curLocal().rent, 'rent'); spend(billsWeekly(), 'bills'); spend(leisureUpkeep() + amenUpkeep(), 'leisure');
   for (const t of S.teams) earn(stipendOf(t), 'league');
   if (S.loan) { const pay = Math.min(S.loan.weekly, S.loan.remaining); spend(pay, 'loan'); S.loan.remaining -= pay; if (S.loan.remaining <= .5) { S.loan = null; notify('🏦 Prêt bancaire remboursé !', 'success', '🏦'); } }
   for (const sp of S.sponsors) { earn(sp.weekly, 'sponsors'); sp.weeks--; if (sp.weeks <= 0) addLog(`📄 Fin du contrat avec ${sp.icon} ${sp.name}.`, 'warn'); }
@@ -2134,7 +2245,7 @@ function advisorTips() {
     const br = brokenList().filter(x => x.p.team === t.id).length;
     if (br) tips.push(['🔧', `${t.name} : ${br} pièce(s) de setup en panne.`, 'warn', `<button class="btn sm" data-act="goto" data-tab="shop">Réparer</button>`]);
   }
-  if (S.local === 0 && S.money > 5000 && S.players.some(p => p.team)) tips.push(['🏚️', 'Tes joueurs jouent chacun chez eux. Loue le sous-sol aménagé (1 500 €) pour les réunir : cohésion plus rapide, coach et loisirs à 100 %, setups personnalisables.', 'good', '<button class="btn sm" data-act="goto" data-tab="club" data-sub="local">Voir</button>']);
+  if (S.local === 0 && S.money > 3000 && S.players.some(p => p.team)) tips.push(['🏚️', 'Tes joueurs jouent chacun chez eux. Loue un premier local (dès 900 €) pour les réunir : cohésion plus rapide, coach et loisirs à 100 %, setups personnalisables.', 'good', '<button class="btn sm" data-act="goto" data-tab="club" data-sub="local">Voir</button>']);
   else if (S.local > 0) { const bare = S.players.filter(p => p.team && isOnsite(p) && !Object.keys(p.station.items).length).length; if (bare) tips.push(['🖥️', `${bare} joueur(s) au local utilisent encore leur matériel perso : équipe leurs postes au marché.`, '', '<button class="btn sm" data-act="goto" data-tab="shop">Setups</button>']); }
   if (S.offers.length && S.sponsors.length < sponsorSlots()) tips.push(['🤝', `${S.offers.length} offre(s) de sponsor en attente et un emplacement libre.`, 'good', '<button class="btn sm" data-act="goto" data-tab="club" data-sub="sponsors">Voir</button>']);
   const pending = S.inbox.filter(m => !m.done && ['raise', 'transfer', 'renew'].includes(m.type)).length;
@@ -2409,7 +2520,7 @@ function vShop() {
   return subtabs('shop', [['setups', '🎮 Setups des joueurs'], ['market', '🏪 Marché'], ['stock', `📦 Stock${S.stock.length ? ' (' + S.stock.length + ')' : ''}`], ['infra', '🏗️ Infrastructure']], 'setups') + body();
 }
 function vSetups() {
-  const L = LOCALS[S.local], used = onsiteCount(), broken = brokenList().length;
+  const L = curLocal(), used = onsiteCount(), broken = brokenList().length;
   const head = S.local === 0
     ? `<div class="warnbox small" style="margin-bottom:14px">🌐 <b>Ton club n'a pas encore de local.</b> Chaque joueur joue depuis chez lui, avec son matériel perso et sa propre connexion (impossible à modifier). Loue un local pour les réunir : <b>cohésion bien plus rapide, coach et loisirs à 100 %</b>, et des <b>setups du club personnalisables pièce par pièce</b>. <button class="btn xs primary" data-act="goto" data-tab="club" data-sub="local">🏚️ Voir les locaux</button></div>`
     : `<div class="infobox small" style="margin-bottom:14px">🏢 <b>${esc(L.name)}</b> : ${used}/${L.seats} postes occupés (titulaires en priorité). <b>Au local</b>, chaque joueur utilise le poste du club : tout ce que tu installes remplace son matériel perso, pièce par pièce. <b>À distance</b>, il joue avec son matériel perso.${broken ? ` <b class="c-red">🔧 ${broken} pièce(s) en panne.</b>` : ''}</div>`;
@@ -2445,8 +2556,8 @@ function setupEditorHTML(p) {
       ${here ? '' : `<div class="infobox small mt12">Ce joueur joue <b>à distance</b> avec son propre matériel : tu ne peux pas le modifier. ${S.local === 0 ? 'Loue un local pour le faire venir.' : 'Fais-le venir au local (s\'il reste un poste) pour l\'équiper.'}</div>`}
     </div>
     <div>${slots.map(slot => { const e = effItem(p, slot), it = e.it; return `<div class="slotrow">
-      <span style="font-size:18px">${SLOTS[slot].icon}</span>
-      <div style="min-width:0"><div class="tiny muted">${SLOTS[slot].name} ${e.club ? '<span class="pill cyan" style="padding:0 6px">Club</span>' : '<span class="pill" style="padding:0 6px">Perso</span>'} ${e.broken ? '<span class="pill red" style="padding:0 6px">💥 En panne</span>' : ''}</div>
+      ${artBox(it, 66)}
+      <div style="min-width:0"><div class="tiny muted">${SLOTS[slot].icon} ${SLOTS[slot].name} ${e.club ? '<span class="pill cyan" style="padding:0 6px">Club</span>' : '<span class="pill" style="padding:0 6px">Perso</span>'} ${e.broken ? '<span class="pill red" style="padding:0 6px">💥 En panne</span>' : ''}</div>
         <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>${esc(it.brand === '—' ? '' : it.brand)}</b> ${esc(it.name)}</div>
         <div class="tiny dim">${tierPillOf(it)} · ${['desk', 'chair', 'lamp'].includes(slot) ? `confort ${it.comf}` : `perf ${it.perf} · confort ${it.comf}`} · fiabilité ${it.rel}</div></div>
       <div class="row" style="gap:4px">${here ? `${e.broken ? `<button class="btn xs green" data-act="slotRepair" data-id="${p.id}" data-slot="${slot}">🔧 ${fmtMoney(repairCostOf(p, slot))}</button>` : ''}<button class="btn xs primary" data-act="slotPick" data-id="${p.id}" data-slot="${slot}">Changer</button>${e.club ? `<button class="btn xs" data-act="slotRemove" data-id="${p.id}" data-slot="${slot}" title="Ranger dans le stock">📦</button>` : ''}` : ''}</div>
@@ -2480,7 +2591,7 @@ function openPicker(p, slot) {
     <div class="tiny muted mt8">Actuel : <b>${esc(itemLabel(cur))}</b> (${isFurn ? 'confort ' + cur.comf : 'perf ' + cur.perf + ', confort ' + cur.comf}). Les écarts sont calculés par rapport à cette pièce.</div>
     <label class="tiny row mt8" style="gap:6px"><input type="checkbox" id="pk-team"> Équiper aussi les coéquipiers au local qui ont moins bien</label>
     <div class="picklist mt8">${list.map(it => { const sc = stockCount(it.id), mates = teammatesFor(p, slot, it).length; return `<div class="pickrow">
-      <div style="min-width:0"><div><b>${esc(it.brand)}</b> ${esc(it.name)} ${tierPillOf(it)}</div>
+      ${artBox(it, 84)}<div style="min-width:0"><div><b>${esc(it.brand)}</b> ${esc(it.name)} ${tierPillOf(it)}</div>
         <div class="tiny muted">${isFurn ? '' : `Perf ${it.perf} (${diff(it.perf, cur.perf)}) · `}Confort ${it.comf} (${diff(it.comf, cur.comf)}) · Fiabilité ${it.rel}${it.only ? ' · <span class="c-amber">spécial ' + it.only.map(g => GAMES[g].short).join('/') + '</span>' : ''}${it.stream ? ` · <span class="c-violet">stream +${it.stream * 100} %</span>` : ''}${it.mood ? ' · <span class="c-violet">ambiance : moral +</span>' : ''}${it.eyes ? ' · <span class="c-green">moins de fatigue visuelle</span>' : ''}</div></div>
       <div class="price">${fmtMoney(it.price)}</div>
       <div class="row" style="gap:4px">${sc ? `<button class="btn xs green" data-pick="stock" data-item="${it.id}">📦 Installer (${sc} en stock)</button>` : ''}<button class="btn xs primary" data-pick="buy" data-item="${it.id}" data-mates="${mates}" ${it.id === p.station.items[slot] ? 'disabled' : ''}>${it.id === p.station.items[slot] ? '✔ Installé' : 'Acheter & installer'}</button></div></div>`; }).join('')}</div>`, { wide: true });
@@ -2506,7 +2617,7 @@ function vMarketGear() {
   return `<div class="infobox small" style="margin-bottom:14px">🏪 Matériel réel au prix du marché. Ce que tu achètes ici va dans ton <b>stock</b> ; installe-le ensuite sur le poste d'un joueur (onglet Setups → Personnaliser). Plus simple : depuis le setup d'un joueur, clique sur « Changer » pour acheter et installer directement.</div>
   <div class="row wrap mb8" style="margin-bottom:12px">${MARKET_CATS.map(([id, n]) => `<button class="btn sm ${cat === id ? 'on' : ''}" data-act="sub" data-k="mkt" data-v="${id}">${n}</button>`).join('')}</div>
   ${Object.keys(SLOTS).filter(sl => list.some(i => i.slot === sl)).map(sl => `<section class="card section-gap"><h3>${SLOTS[sl].icon} ${SLOTS[sl].name}</h3><div class="items">${list.filter(i => i.slot === sl).sort((a, b) => a.price - b.price).map(it => { const t = itemTier(it); return `<div class="item t${t.i}">
-    ${tierPillOf(it)}<div class="iname"><b>${esc(it.brand)}</b><br>${esc(it.name)}</div>
+    ${artBox(it, 0)}${tierPillOf(it)}<div class="iname"><b>${esc(it.brand)}</b><br>${esc(it.name)}</div>
     ${['desk', 'chair', 'lamp'].includes(sl) ? '' : `<div class="mini"><span>Perf</span>${bar(it.perf, 'g-cyan')}</div>`}<div class="mini"><span>Confort</span>${bar(it.comf, 'g-green')}</div><div class="mini"><span>Fiabilité</span>${bar(it.rel, 'g-amber')}</div>
     <div class="tiny dim">${it.only ? 'Spécial ' + it.only.map(g => GAMES[g].short).join('/') : sl === 'pad' ? 'Pour RL, FC, SF6' : sl === 'console' ? 'Pour RL, FC, SF6' : ''}${it.stream ? 'Bonus stream +' + it.stream * 100 + ' %' : ''}${it.mood ? 'Ambiance : moral +' : ''}${it.eyes ? 'Réduit la fatigue visuelle' : ''}</div>
     <div class="row between"><span class="price">${fmtMoney(it.price)}</span>${stockCount(it.id) ? `<span class="tiny c-green">${stockCount(it.id)} en stock</span>` : ''}</div>
@@ -2516,7 +2627,7 @@ function vStock() {
   const counts = {}; for (const id of S.stock) counts[id] = (counts[id] || 0) + 1;
   const ids = Object.keys(counts).sort((a, b) => ITEM[a].slot.localeCompare(ITEM[b].slot));
   return `<div class="infobox small" style="margin-bottom:14px">📦 Matériel du club non installé : pièces achetées, remplacées, ou récupérées au départ d'un joueur. Installe-les depuis le setup d'un joueur (bouton « Changer »), ou revends-les à 50 % de leur prix.</div>
-  <div class="card">${ids.length ? `<table class="table"><thead><tr><th>Pièce</th><th>Gamme</th><th class="num">Quantité</th><th class="num">Revente</th><th></th></tr></thead><tbody>${ids.map(id => { const it = ITEM[id]; return `<tr><td>${SLOTS[it.slot].icon} <b>${esc(it.brand)}</b> ${esc(it.name)}</td><td>${tierPillOf(it)}</td><td class="num">${counts[id]}</td><td class="num">${fmtMoney(resale(it))}</td><td class="num"><button class="btn xs" data-act="sellStock" data-id="${id}">Revendre 1</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Stock vide.</div>'}</div>`;
+  <div class="card">${ids.length ? `<table class="table"><thead><tr><th>Pièce</th><th>Gamme</th><th class="num">Quantité</th><th class="num">Revente</th><th></th></tr></thead><tbody>${ids.map(id => { const it = ITEM[id]; return `<tr><td><div class="row" style="gap:10px">${artBox(it, 64)}<span><b>${esc(it.brand)}</b> ${esc(it.name)}</span></div></td><td>${tierPillOf(it)}</td><td class="num">${counts[id]}</td><td class="num">${fmtMoney(resale(it))}</td><td class="num"><button class="btn xs" data-act="sellStock" data-id="${id}">Revendre 1</button></td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Stock vide.</div>'}</div>`;
 }
 function vInfra() {
   return `<div class="infobox small" style="margin-bottom:14px">🏗️ L'infrastructure du local profite aux joueurs <b>présents au local</b>. Les joueurs à distance dépendent de leur propre connexion.${S.local === 0 ? ' <b>Tu n\'as pas encore de local.</b>' : ''}</div>
@@ -2543,16 +2654,29 @@ function vClub() {
   return subtabs('club', [['local', '🏠 Locaux & loisirs'], ['staff', '🧑‍🏫 Staff'], ['sponsors', '🤝 Sponsors & marketing'], ['sections', '🎮 Sections de jeux'], ['bank', '🏦 Banque']], 'local') + body();
 }
 function vLocal() {
-  const L = LOCALS[S.local], lvl = repLevel(), le = leisureEffects();
-  return `<section class="card"><div class="row wrap" style="gap:16px"><span style="font-size:52px">${L.icon}</span><div class="grow"><div class="tiny muted">LOCAL ACTUEL</div><h2 style="font-size:22px">${L.name}</h2><p class="small muted" style="margin:4px 0 0">${L.desc}</p></div>
+  const L = curLocal(), lvl = repLevel(), le = leisureEffects();
+  return `<section class="card"><div class="row wrap" style="gap:16px"><span style="font-size:52px">${L.icon}</span><div class="grow"><div class="tiny muted">LOCAL ACTUEL</div><h2 style="font-size:22px">${L.name} <span class="muted" style="font-size:14px">· ${esc(L.city)}${L.m2 ? ` · ${L.m2} m²` : ''}</span></h2><div class="row wrap mt8" style="gap:6px">${L.pros ? `<span class="pill green">＋ ${esc(L.pros)}</span>` : ''}${L.cons && L.cons !== '—' ? `<span class="pill red">− ${esc(L.cons)}</span>` : ''}${L.netFree ? `<span class="pill cyan">🌐 ${esc(INFRA.net.levels[L.netFree].name)} incluse</span>` : ''}</div><p class="small muted" style="margin:4px 0 0">${L.desc}</p></div>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;flex:1 1 260px;min-width:0">
       <div class="card" style="padding:10px"><div class="tiny muted">Équipes</div><b>${S.teams.length}/${L.teams}</b>${bar(S.teams.length, 'g-cyan', L.teams)}</div>
       <div class="card" style="padding:10px"><div class="tiny muted">Postes occupés</div><b>${S.local ? onsiteCount() + '/' + L.seats : 'à distance'}</b>${bar(onsiteCount(), 'g-violet', Math.max(1, L.seats))}</div>
       <div class="card" style="padding:10px"><div class="tiny muted">Loisirs</div><b>${leisureCount()}/${L.leisure}</b>${bar(leisureCount(), 'g-green', L.leisure)}</div>
       <div class="card" style="padding:10px"><div class="tiny muted">Loyer</div><b class="c-red">${fmtMoney(L.rent)}/sem</b><div class="tiny dim">attractivité +${L.attract}</div></div></div></div></section>
-  <section class="card section-gap"><h3>🗺️ Progression immobilière</h3><div class="local-path">${LOCALS.map((x, i) => { const cur = i === S.local, done = i < S.local; let why = ''; if (i > S.local) { if (lvl < x.rep) why = `Notoriété ${REP_LEVELS[x.rep].name}`; else if (S.money < x.price) why = 'Fonds insuffisants'; }
-    return `<div class="local ${cur ? 'cur' : ''} ${done ? 'done' : ''}"><span class="em">${x.icon}</span><b>${x.name}</b><div class="tiny muted">${x.teams} équipe(s) · ${x.seats} postes · ${x.leisure} loisir(s)</div><div class="tiny muted">Loyer ${fmtMoney(x.rent)}/sem · attractivité +${x.attract}</div>
-      ${cur ? '<span class="pill green">📍 Vous êtes ici</span>' : done ? '<span class="pill">✔ Dépassé</span>' : `<div class="price mt8">${fmtMoney(x.price)}</div><button class="btn sm ${why ? '' : 'primary'}" data-act="moveLocal" data-i="${i}" ${why ? 'disabled' : ''}>${why ? '🔒 ' + why : '🚚 Emménager'}</button>`}</div>`; }).join('')}</div></section>
+  <section class="card section-gap"><h3>🏡 Annonces immobilières <span class="sp"></span><span class="tiny muted" style="text-transform:none;letter-spacing:0">Plusieurs biens par palier : choisis selon ton budget et ta stratégie</span></h3>
+    ${LOCALS.map((cat, ci) => { const list = PROPS.filter(p => p.cat === ci); if (!ci) return ''; return `<div class="cat-block"><div class="cat-title">${cat.icon} ${['', 'Premiers locaux', 'Appartements', 'Gaming houses', 'Bureaux pro', 'Campus'][ci]} <span class="tiny dim">${cat.rep ? `· notoriété ${REP_LEVELS[cat.rep].name} requise` : '· accessible dès le début'}</span></div>
+      <div class="props">${list.map(x => { const cur = x.id === L.id, why = cur ? '' : propWhy(x); return `<div class="prop ${cur ? 'cur' : ''}">
+        <div class="row" style="gap:10px"><span style="font-size:30px">${x.icon}</span><div style="min-width:0"><b>${esc(x.name)}</b><div class="tiny muted">${esc(x.city)} · ${x.m2} m²</div></div></div>
+        <div class="tiny muted mt8">${x.teams} équipe(s) · <b>${x.seats}</b> postes · ${x.leisure} loisir(s)</div>
+        <div class="tiny muted">Ambiance : moral +${x.morale}/j · fans ×${x.fanMult} · attractivité +${x.attract}</div>
+        <div class="row wrap mt8" style="gap:4px"><span class="pill green">＋ ${esc(x.pros)}</span>${x.cons !== '—' ? `<span class="pill red">− ${esc(x.cons)}</span>` : ''}${x.netFree ? `<span class="pill cyan">🌐 ${esc(INFRA.net.levels[x.netFree].name)} incluse</span>` : ''}</div>
+        <div class="row between mt8"><span><span class="tiny dim">Loyer</span> <b class="c-red">${fmtMoney(x.rent)}/sem</b></span><span><span class="tiny dim">Installation</span> <b>${fmtMoney(x.price)}</b></span></div>
+        ${cur ? '<span class="pill green mt8">📍 Vous êtes ici</span>' : `<button class="btn sm mt8 ${why ? '' : 'primary'}" data-act="moveLocal" data-id="${x.id}" ${why ? 'disabled' : ''}>${why ? '🔒 ' + why : '🚚 Emménager'}</button>`}</div>`; }).join('')}</div></div>`; }).join('')}
+  </section>
+  <section class="card section-gap"><h3>🎨 Aménagement du local <span class="sp"></span><span class="tiny muted" style="text-transform:none;letter-spacing:0">Suit le club s'il déménage · profite aux joueurs présents au local</span></h3>
+    ${S.local === 0 ? '<div class="empty">Loue d\'abord un local pour pouvoir l\'aménager.</div>' : `<div class="leis">${AMEN.map(a => { const lv = S.amen[a.id] || 0, maxed = lv >= 3, cost = maxed ? 0 : a.costs[lv], locked = S.local < a.min; const fxTxt = f => Object.entries(f).map(([k, v]) => ({ morale: `moral +${v}/j`, attract: `attractivité +${v}`, train: `progression +${Math.round(v * 100)} %`, coh: `cohésion +${Math.round(v * 100)} %`, stream: `stream +${Math.round(v * 100)} %`, coach: `efficacité du coach +${Math.round(v * 100)} %`, rest: `fatigue −${v}/j`, merch: `merch +${Math.round(v * 100)} %` }[k])).join(' · ');
+      return `<div class="card" style="${lv ? 'border-color:rgba(34,211,238,.45)' : ''}"><div class="row"><span style="font-size:28px">${a.icon}</span><div class="grow"><b>${a.name}</b><div class="tiny muted">${lv ? a.lv[lv - 1] : 'Rien pour l\'instant'}</div></div>${lvlDots(lv, 3)}</div><p class="tiny muted">${a.desc}</p>
+        ${lv ? `<div class="kv"><span>Actuel</span><b class="tiny c-green">${fxTxt(a.fx[lv - 1])}</b></div>` : ''}${maxed ? '' : `<div class="kv"><span>Prochain niveau</span><b class="tiny c-cyan">${fxTxt(a.fx[lv])}</b></div><div class="kv"><span>Entretien</span><b class="tiny c-red">${fmtMoney(a.upkeep[lv])}/sem</b></div>`}
+        ${maxed ? '<span class="pill green mt8">★ Niveau max</span>' : `<button class="btn sm mt8 ${locked || S.money < cost ? '' : 'primary'}" style="width:100%" data-act="buildAmen" data-id="${a.id}" ${locked || S.money < cost ? 'disabled' : ''}>${locked ? `🔒 Dès : ${['', 'premier local', 'appartement', 'gaming house', 'bureaux pro', 'campus'][a.min]}` : S.money < cost ? '🔒 Fonds insuffisants' : `${lv ? '⬆' : '🔨'} ${a.lv[lv]} (${fmtMoney(cost)})`}</button>`}</div>`; }).join('')}</div>`}
+  </section>
   <section class="card section-gap"><h3>🌿 Loisirs & bien-être <span class="sp"></span><span class="tiny muted" style="text-transform:none;letter-spacing:0">moral +${le.morale.toFixed(1)}/j · fatigue −${le.fatigue.toFixed(1)}/j · burnout −${Math.round(le.burnout * 100)} % · <b>joueurs au local uniquement</b></span></h3>
     <div class="leis">${LEISURE.map(l => { const lv = S.leisure[l.id], maxed = lv >= 3, cost = maxed ? 0 : l.costs[lv]; let why = ''; if (!maxed) { if (lv === 0 && leisureCount() >= L.leisure) why = 'Plus de place'; else if (S.money < cost) why = 'Fonds insuffisants'; }
       return `<div class="card" style="${lv ? 'border-color:rgba(16,185,129,.45)' : ''}"><div class="row"><span style="font-size:28px">${l.icon}</span><div class="grow"><b>${l.name}</b><div class="tiny muted">${lv ? l.lvlNames[lv - 1] : 'Non construit'}</div></div>${lvlDots(lv, 3)}</div><p class="tiny muted">${l.desc}</p>${lv && S.leisureStaff[l.id] ? `<div class="row" style="gap:8px;margin-bottom:6px">${faceBox(S.leisureStaff[l.id], 34, '#059669')}<span class="tiny">${S.leisureStaff[l.id].flag} <b>${esc(S.leisureStaff[l.id].name)}</b><br><span class="muted">${l.id === 'chef' ? 'Chef du club' : 'Psychologue du sport'}</span></span></div>` : ''}
@@ -2587,7 +2711,7 @@ function vSponsors() {
 const sectionCost = () => SECTION_COST[Math.min(S.teams.length, SECTION_COST.length - 1)];
 const sectionRep = () => SECTION_REP[Math.min(S.teams.length, SECTION_REP.length - 1)];
 function vSections() {
-  const cost = sectionCost(), req = sectionRep(), L = LOCALS[S.local];
+  const cost = sectionCost(), req = sectionRep(), L = curLocal();
   return `<div class="infobox small" style="margin-bottom:14px">Nouvelle section : <b>${fmtMoney(cost)}</b> · notoriété <b>${REP_LEVELS[req].name}</b> requise · ton local accepte <b>${L.teams}</b> équipe(s). Chaque section reçoit un <b>pack de départ</b> gratuit et démarre en Division 2.</div>
   <div class="grid auto">${GAME_ORDER.map(g => { const G = GAMES[g], t = S.teams.find(x => x.game === g); let why = ''; if (!t) { if (S.teams.length >= L.teams) why = 'Local trop petit'; else if (repLevel() < req) why = `Notoriété ${REP_LEVELS[req].name}`; else if (S.money < cost) why = 'Fonds insuffisants'; }
     return `<div class="card" style="border-color:${t ? hexA(G.color, .55) : 'var(--line)'}"><div class="row"><span style="font-size:30px">${G.icon}</span><div><b style="font-size:15px">${G.name}</b><div class="tiny muted">${G.size} joueur(s) · ${G.roles.join(', ')}</div></div></div>
@@ -2683,7 +2807,7 @@ const ACT = {
   hireManager(d) { const s = S.staffPool.managers.find(x => x.id === d.id); if (!s || S.money < s.salary * 2) return; spend(s.salary * 2, 'recruit'); S.manager = s; S.staffPool.managers = S.staffPool.managers.filter(x => x.id !== s.id); notify(`💼 ${s.name} (${s.lvl}★) est le nouveau manager.`, 'success', '💼'); refresh(); },
   fireStaff(d) { const s = d.k === 'manager' ? S.manager : findTeam(d.team)?.coach; if (!s) return; confirmModal(`Licencier ${esc(s.name)} ?`, `Indemnités : <b>${fmtMoney(s.salary * 2)}</b>.`, 'Licencier', () => { spend(s.salary * 2, 'staff'); if (d.k === 'manager') S.manager = null; else findTeam(d.team).coach = null; refresh(); }, true); },
   unlockGame(d) {
-    const G = GAMES[d.g], cost = sectionCost(), L = LOCALS[S.local];
+    const G = GAMES[d.g], cost = sectionCost(), L = curLocal();
     if (S.teams.some(t => t.game === d.g) || S.teams.length >= L.teams || repLevel() < sectionRep() || S.money < cost) return;
     confirmModal(`Ouvrir ${G.icon} ${G.name} ?`, `Coût : <b>${fmtMoney(cost)}</b>. L'équipe démarre en ${G.tiers[0]} avec un pack de départ offert.`, 'Ouvrir', () => {
       spend(cost, 'build'); openSection(d.g); notify(`🎮 Section ${G.name} ouverte !`, 'success', G.icon); refresh(); openPendingPack();
@@ -2691,16 +2815,23 @@ const ACT = {
   },
   buyInfra(d) { const lv = INFRA[d.k].levels[+d.i]; if (S.money < lv.price || +d.i <= S.infra[d.k]) return; spend(lv.price, 'build'); S.infra[d.k] = +d.i; notify(`${INFRA[d.k].icon} Installé : ${lv.name}.`, 'success', INFRA[d.k].icon); refresh(); },
   moveLocal(d) {
-    const i = +d.i, x = LOCALS[i]; if (i <= S.local || repLevel() < x.rep || S.money < x.price) return;
-    confirmModal(`🚚 Emménager : ${x.icon} ${x.name} ?`, `Investissement <b>${fmtMoney(x.price)}</b>, loyer <b>${fmtMoney(x.rent)}/sem</b>. ${x.teams} équipes · ${x.seats} postes · ${x.leisure} loisirs.`, 'Emménager', () => {
-      spend(x.price, 'build'); S.local = i; anyPlayer().forEach(p => { p.morale = clamp(p.morale + 15, 0, 100); }); notify(`🚚 ${S.clubName} emménage : ${x.name} !`, 'gold', x.icon); refresh();
+    const x = PROP[d.id], cur = curLocal(); if (!x || x.id === cur.id) return;
+    const why = propWhy(x); if (why) return toast(why, 'warn');
+    confirmModal(`🚚 Emménager : ${x.icon} ${x.name} (${esc(x.city)}) ?`, `Installation : <b>${fmtMoney(x.price)}</b> · loyer <b>${fmtMoney(x.rent)}/sem</b> (actuel : ${fmtMoney(cur.rent)}).<br>${x.teams} équipe(s) · ${x.seats} postes · ${x.leisure} espace(s) de loisirs.<br><span class="tiny">Tes loisirs, ton aménagement et le matériel des postes déménagent avec toi.</span>`, 'Emménager', () => {
+      spend(x.price, 'build'); const up = x.cat > S.local; S.prop = x.id; S.local = x.cat; refreshSeats();
+      if (up) anyPlayer().forEach(p => { p.morale = clamp(p.morale + 15, 0, 100); });
+      notify(`🚚 ${S.clubName} emménage : ${x.name} (${x.city}) !`, 'gold', x.icon); refresh();
     });
   },
-  buildLeisure(d) { const l = LEIS[d.id], lv = S.leisure[d.id]; if (lv >= 3) return; const cost = l.costs[lv]; if (S.money < cost || (lv === 0 && leisureCount() >= LOCALS[S.local].leisure)) return; spend(cost, 'build'); S.leisure[d.id] = lv + 1; if ((d.id === 'chef' || d.id === 'psy') && !S.leisureStaff[d.id]) { const nat = pickNat(), g = chance(.4) ? 'f' : 'm', nm = genName(nat[1], g); S.leisureStaff[d.id] = { id: uid(), name: `${nm.first} ${nm.last}`, g, nat: nat[1], flag: nat[0] }; } notify(`${l.icon} ${l.name} : ${l.lvlNames[lv]} !${S.leisureStaff[d.id] ? ' ' + S.leisureStaff[d.id].name + ' rejoint le club.' : ''}`, 'success', l.icon); refresh(); },
+  buildAmen(d) {
+    const a = AMEN_MAP[d.id], lv = S.amen[d.id] || 0; if (!a || lv >= 3 || S.local < a.min) return; const cost = a.costs[lv]; if (S.money < cost) return;
+    spend(cost, 'build'); S.amen[d.id] = lv + 1; notify(`${a.icon} ${a.name} : ${a.lv[lv]} !`, 'success', a.icon); refresh();
+  },
+  buildLeisure(d) { const l = LEIS[d.id], lv = S.leisure[d.id]; if (lv >= 3) return; const cost = l.costs[lv]; if (S.money < cost || (lv === 0 && leisureCount() >= curLocal().leisure)) return; spend(cost, 'build'); S.leisure[d.id] = lv + 1; if ((d.id === 'chef' || d.id === 'psy') && !S.leisureStaff[d.id]) { const nat = pickNat(), g = chance(.4) ? 'f' : 'm', nm = genName(nat[1], g); S.leisureStaff[d.id] = { id: uid(), name: `${nm.first} ${nm.last}`, g, nat: nat[1], flag: nat[0] }; } notify(`${l.icon} ${l.name} : ${l.lvlNames[lv]} !${S.leisureStaff[d.id] ? ' ' + S.leisureStaff[d.id].name + ' rejoint le club.' : ''}`, 'success', l.icon); refresh(); },
   signSponsor(d) { if (signSponsor(d.id)) refresh(); },
   declineOffer(d) { S.offers = S.offers.filter(o => o.id !== d.id); refresh(); },
   merchUp() { const n = MERCH[S.merch + 1]; if (!n || S.money < n.cost) return; spend(n.cost, 'build'); S.merch++; notify(`👕 ${n.name} lancé !`, 'success', '👕'); refresh(); },
-  marketing(d) { const m = MARKETING.find(x => x.id === d.id), lvl = repLevel(), c = Math.round(m.base * Math.pow(1.7, lvl)); if (S.money < c || S.marketingCd[m.id] > S.day) return; spend(c, 'other'); const f = Math.round(m.fans * Math.pow(1.75, lvl) * rnd(.75, 1.3) * LOCALS[S.local].fanMult); S.fans += f; S.prestige += m.prestige; S.marketingCd[m.id] = S.day + m.cd; notify(`${m.icon} ${m.name} : +${fmtNum(f)} fans !`, 'success', m.icon); refresh(); },
+  marketing(d) { const m = MARKETING.find(x => x.id === d.id), lvl = repLevel(), c = Math.round(m.base * Math.pow(1.7, lvl)); if (S.money < c || S.marketingCd[m.id] > S.day) return; spend(c, 'other'); const f = Math.round(m.fans * Math.pow(1.75, lvl) * rnd(.75, 1.3) * curLocal().fanMult); S.fans += f; S.prestige += m.prestige; S.marketingCd[m.id] = S.day + m.cd; notify(`${m.icon} ${m.name} : +${fmtNum(f)} fans !`, 'success', m.icon); refresh(); },
   loanTake(d) { if (S.loan) return; const amt = Math.round(loanMax() * +d.v), total = Math.round(amt * 1.15); confirmModal('🏦 Emprunter ?', `Tu reçois <b>${fmtMoney(amt)}</b> et rembourses <b>${fmtMoney(total)}</b> en 20 semaines.`, 'Emprunter', () => { S.money += amt; S.loan = { total, remaining: total, weekly: total / 20 }; notify(`🏦 Prêt de ${fmtMoney(amt)} accordé.`, 'info', '🏦'); refresh(); }); },
   loanRepay() { if (!S.loan || S.money < S.loan.remaining) return; spend(S.loan.remaining, 'loan'); S.loan = null; refresh(); },
   inbox(d) { if (d.v === 'x') S.inbox = S.inbox.filter(m => m.id !== d.id); else resolveInbox(d.id, d.v === '1', false, +d.y || 1); refresh(); },
