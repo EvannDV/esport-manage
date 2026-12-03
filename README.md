@@ -20,7 +20,10 @@ Seul le jeton de connexion Supabase est conservé dans le navigateur ; la partie
 - **Packs** : les premiers joueurs de chaque section sortent d'un pack de départ (cartes Bronze / Argent / Or / Élite). Tous les recrutements suivants passent par le mercato.
 - **Mercato aux enchères** : ~60 agents libres par jeu, filtrables. Tu proposes salaire, durée, prime et place de titulaire ; les clubs rivaux surenchérissent pendant 3 jours ; le joueur choisit selon l'argent **et** l'attractivité de ta structure (notoriété, locaux, matériel, division, coach…).
 - **Contrats** qui expirent, prolongations, demandes d'augmentation, offres de rachat, retraites.
-- **Gestion** : entraînement (mode Auto recommandé), moral, fatigue, burnout, cohésion, coachs, manager, matériel détaillé, locaux (sous-sol → campus), loisirs, sponsors, merch, prêt bancaire.
+- **Joueurs et staff réalistes** : visage illustré unique pour chaque joueur, coach, manager, chef et psy ; prénoms et noms selon la nationalité ; champions / agents / voitures / personnages favoris ; traits de caractère (Travailleur, Leader, Streamer né, Clutch, Tilt facile, Zen, Talent brut) avec de vrais effets.
+- **À distance, puis au local** : au début, chaque joueur joue de chez lui avec son matériel perso. Une fois un local loué (sous-sol → appartement → gaming house → bureaux → campus), il vient jouer sur un poste du club : cohésion plus rapide, coach et loisirs à 100 %.
+- **Setups personnalisés par joueur** : PC ou console selon le jeu, composants (processeur, carte graphique, RAM, SSD, boîtier), écran, souris, clavier ou manette / stick arcade, casque, bureau, chaise, éclairage. Vrais produits et vraies marques (NVIDIA, AMD, Intel, BenQ ZOWIE, Logitech, Razer, Wooting, Secretlab, Herman Miller, IKEA, Elgato…) aux prix réels, avec marché, stock, revente et pannes.
+- **Gestion** : entraînement (mode Auto recommandé), moral, fatigue, burnout, cohésion, coachs, manager, loisirs, sponsors, merch, prêt bancaire.
 - **Facile à prendre en main** : conseiller du club, guide « Premiers pas », bouton « ⏭ Prochain match », infobulles « ? ».
 - **Comptes en ligne (Supabase)** : connexion obligatoire, progression sauvegardée en continu dans le cloud et retrouvée sur n'importe quel appareil. Sans connexion Internet, le jeu se met en pause.
 
