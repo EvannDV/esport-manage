@@ -98,8 +98,11 @@ textarea.input{min-height:110px;font-family:ui-monospace,Menlo,Consolas,monospac
 .date{font-family:Orbitron,sans-serif;font-size:12px;color:#c9d0ea;min-width:230px;text-align:center}
 .daybar{width:120px;height:4px;border-radius:9px;background:#1a2140;overflow:hidden}
 .daybar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet))}
-.speed{display:flex;gap:4px}
-.speed .btn{min-width:38px;padding:6px 8px}
+.clock{display:flex;flex-direction:column;align-items:center;min-width:150px;padding:4px 10px;border:1px solid #26305a;border-radius:10px;background:#0f1430}
+.clock .lab{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.clock b{font-size:13px;color:var(--cyan);white-space:nowrap}
+.clock.live{border-color:var(--amber);box-shadow:0 0 12px rgba(245,158,11,.35)}
+.clock.live b{color:var(--amber)}
 .res{display:flex;gap:14px;align-items:center}
 .res .it{display:flex;flex-direction:column;align-items:flex-end}
 .res .lab{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
@@ -251,7 +254,7 @@ canvas{width:100%;display:block}
 /* ---------- Responsive ---------- */
 @media (max-width:1250px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.items{grid-template-columns:repeat(3,minmax(0,1fr))}.local-path{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:1000px){.top{grid-template-columns:1fr auto;}.timebox{grid-column:1/-1;order:3;justify-content:space-between}.res{order:2}.acct{display:none}.two,.three{grid-template-columns:1fr}.login-wrap{grid-template-columns:1fr}.hero{display:none}}
-@media (max-width:640px){main#view{padding:12px}.top{padding:10px 12px;gap:8px}.tabs{padding:8px 12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.items{grid-template-columns:repeat(2,minmax(0,1fr))}.local-path{grid-template-columns:repeat(2,minmax(0,1fr))}.local{min-width:0;overflow-wrap:anywhere}.res .it:nth-child(n+3){display:none}.date{min-width:0;font-size:11px}.daybar{width:70px}.players{grid-template-columns:1fr}.game-pick{grid-template-columns:repeat(3,1fr)}.club{max-width:130px}}
+@media (max-width:640px){main#view{padding:12px}.top{padding:10px 12px;gap:8px}.tabs{padding:8px 12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.items{grid-template-columns:repeat(2,minmax(0,1fr))}.local-path{grid-template-columns:repeat(2,minmax(0,1fr))}.local{min-width:0;overflow-wrap:anywhere}.res .it:nth-child(n+3){display:none}.date{min-width:0;font-size:11px}.clock{min-width:0;padding:3px 6px}.clock b{font-size:11px}.daybar{width:70px}.players{grid-template-columns:1fr}.game-pick{grid-template-columns:repeat(3,1fr)}.club{max-width:130px}}
 
 /* ---------- v2 : profils, packs, mercato, ligues ---------- */
 .prof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:12px}
@@ -317,7 +320,6 @@ select.input{appearance:auto}
 .auction{border:1px solid rgba(168,85,247,.45);background:rgba(168,85,247,.07);border-radius:12px;padding:12px;margin-bottom:8px}
 .rangebox{display:flex;align-items:center;gap:10px}
 .rangebox input[type=range]{flex:1;accent-color:#22d3ee}
-.speed .btn.skip{min-width:auto}
 .pface{border-radius:12px;overflow:hidden;flex:none;background:#0b1022;box-shadow:0 0 0 1px rgba(255,255,255,.07)}
 .pface svg{display:block;width:100%;height:100%}
 h2 .pface{display:inline-block;vertical-align:middle;margin-right:6px}
@@ -348,6 +350,8 @@ h2 .pface{display:inline-block;vertical-align:middle;margin-right:6px}
 .pface.photo .fb{display:none}.pface.photo.nophoto img{display:none}.pface.photo.nophoto .fb{display:block;width:100%;height:100%}
 .credits{margin-top:18px;opacity:.6}.credits summary{cursor:pointer;font-size:11px;color:var(--dim)}.credits[open]{opacity:1}
 .slotrow .ph-tag,.pickrow .ph-tag,.table .ph-tag{display:none}
+#catchup{position:fixed;inset:0;z-index:390;background:rgba(3,5,12,.9);display:flex;align-items:center;justify-content:center;padding:16px}
+#catchup.hidden{display:none}
 #netlock{position:fixed;inset:0;z-index:400;background:rgba(3,5,12,.88);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px}
 #auth-msg{margin-bottom:12px}
 @media (max-width:640px){.sticky{position:static}.toast{font-size:12px;padding:8px 10px}#toasts .toast:nth-child(n+3){display:none}.nextmatch{grid-template-columns:1fr;text-align:center}.flip{width:136px;height:206px}}
@@ -439,12 +443,8 @@ h2 .pface{display:inline-block;vertical-align:middle;margin-right:6px}
         <div class="tiny c-cyan" id="h-phase" style="text-align:center"></div>
         <div class="daybar" style="margin:4px auto 0"><i id="h-daybar"></i></div>
       </div>
-      <div class="speed">
-        <button class="btn sm" data-act="speed" data-v="0" title="Pause (Espace)">❚❚</button>
-        <button class="btn sm" data-act="speed" data-v="1" title="Vitesse x1 (touche 1)">▶</button>
-        <button class="btn sm" data-act="speed" data-v="2" title="Vitesse x2 (touche 2)">▶▶</button>
-        <button class="btn sm" data-act="speed" data-v="3" title="Vitesse x3 (touche 3)">▶▶▶</button>
-        <button class="btn sm primary skip" data-act="skip" title="Avancer jusqu'au prochain match (touche N)">⏭ Prochain match</button>
+      <div class="clock" title="Le jeu suit l'heure réelle : 1 semaine de compétition = 1 vrai jour. Matchs officiels chaque soir à 20:00.">
+        <span class="lab">Prochain match</span><b id="h-next">—</b><span class="tiny muted" id="h-count"></span>
       </div>
     </div>
     <div class="res">
@@ -463,6 +463,7 @@ h2 .pface{display:inline-block;vertical-align:middle;margin-right:6px}
   <main id="view"></main>
 </div>
 
+<div id="catchup" class="hidden"><div class="modal" style="max-width:420px;text-align:center"><div style="font-size:46px">🌙</div><h2 style="justify-content:center">Le monde a continué sans toi…</h2><p class="muted small">Simulation des jours écoulés depuis ta dernière visite : matchs, entraînements, salaires, mercato.</p><p class="pulse tiny c-cyan" id="catchup-txt">…</p></div></div>
 <div id="netlock" class="hidden"><div class="modal" style="max-width:430px;text-align:center"><div style="font-size:46px">📡</div><h2 style="justify-content:center">Connexion perdue</h2>
   <p class="muted small" id="netlock-msg">Ta partie est en pause. Elle reprendra automatiquement dès que la sauvegarde dans le cloud sera de nouveau possible.</p>
   <div class="row" style="justify-content:center;gap:12px"><span class="pulse tiny c-cyan">Nouvelle tentative automatique…</span><button class="btn sm" id="netlock-retry">Réessayer</button></div></div></div>
@@ -506,11 +507,10 @@ function fmtNum(n) { const a = Math.abs(n); if (a >= 1e6) return (n / 1e6).toFix
 function hexA(hex, a) { const n = parseInt(hex.replace('#', ''), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 
 /* ============================ TEMPS & CALENDRIER ============================ */
-const DAY_MS = 1500;          // 1 jour de jeu = 1,5 s en vitesse x1
 const WEEK = 7, YEAR = 168;   // une saison compétitive = 24 semaines (calendrier compressé)
 const FIRST_YEAR = 2027;
 const CAL = {
-  split1: [20, 27, 34, 41, 48, 55, 62], playoffs1: 69, mid: 82,
+  split1: [20, 27, 34, 41, 48, 55, 62], playoffs1: 69, mid: 83,
   split2: [97, 104, 111, 118, 125, 132, 139], playoffs2: 146, renew: 150, worlds: 160
 };
 function phaseOf(doy) {
@@ -1566,6 +1566,7 @@ let S = null;          // partie du profil actif
 let USER = null;       // identifiant du profil actif
 const TQ = [];         // événements de match à afficher
 let QUIET = false;     // avance rapide : on n'affiche pas les toasts mineurs
+let ABSENT = false;    // rattrapage du temps écoulé hors connexion : aucun toast, tout part dans le résumé d'absence
 
 function emptyLedger() {
   return { in: { stream: 0, merch: 0, sponsors: 0, league: 0, prizes: 0, transfers: 0, other: 0 }, out: { salaries: 0, staff: 0, rent: 0, bills: 0, leisure: 0, gear: 0, build: 0, recruit: 0, travel: 0, loan: 0, other: 0 } };
@@ -1577,7 +1578,7 @@ function newGame(o) {
   return {
     v: 3, user: o.user, clubName: o.clubName, clubTag: o.clubTag, color: o.color, startGame: o.game,
     created: Date.now(), lastSaved: Date.now(), playtimeMs: 0,
-    day: 0, speed: 1, paused: true, gameOver: false,
+    day: 0, epoch: 0, gameOver: false,
     money: 15000, fans: 60, prestige: 0, debtDays: 0,
     local: 0, leisure: { coffee: 0, console: 0, gym: 0, chef: 0, psy: 0, nap: 0 },
     infra: { net: 0, power: 0, clim: 0 }, merch: 0, marketingCd: { post: 0, video: 0, event: 0 },
@@ -1592,11 +1593,12 @@ function newGame(o) {
   };
 }
 function initNewClub(game) {
+  S.epoch = alignedEpoch(localNow()); S.day = Math.max(0, clockDay());   // le calendrier démarre aujourd'hui, matchs à 20:00
   openSection(game, true);
   for (const g of GAME_ORDER) refillMarket(g, true);
   refreshStaff(); genSponsorOffers(2);
   addLog(`Bienvenue ! ${S.clubName} est fondé pour la saison ${FIRST_YEAR}. Pour l'instant, l'équipe joue 100 % en ligne, chacun depuis chez soi.`, 'info');
-  inboxAdd({ type: 'info', title: '📬 Mot du fondateur', text: `Ouvre ton <b>pack de départ</b> pour découvrir tes premiers joueurs, laisse l'entraînement en mode <b>🤖 Auto</b>, puis lance le temps. Ton premier match de ${GAMES[game].tiers[0]} a lieu la semaine 3. Ensuite, renforce l'équipe via les <b>enchères du mercato</b>.` });
+  inboxAdd({ type: 'info', title: '📬 Mot du fondateur', text: `Ouvre ton <b>pack de départ</b> pour découvrir tes premiers joueurs, laisse l'entraînement en mode <b>🤖 Auto</b>, puis prépare-toi : ton premier match de ${GAMES[game].tiers[0]} a lieu <b>${whenLabel(dayStart(CAL.split1[0]))}</b>. Les matchs officiels se jouent le soir à 20:00 (1 semaine de compétition = 1 vrai jour). Ensuite, renforce l'équipe via les <b>enchères du mercato</b>.` });
 }
 function openSection(game, free) {
   const t = { id: uid(), game, name: `${S.clubTag} ${GAMES[game].short}`, tier: 0, focus: 'auto', autoNow: 'train', coach: null, cohesion: 25, midQ: false, worldsQ: false, w: 0, l: 0, scrims: [], created: S.day };
@@ -1610,6 +1612,8 @@ function normalize(s) {
   const deep = (b, o) => { for (const k in b) { if (o[k] === undefined) o[k] = b[k]; else if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k] && typeof o[k] === 'object') deep(b[k], o[k]); } return o; };
   deep(base, s);
   if ((s.v || 2) < 3) migrateV3(s);
+  if (!s.epoch) s.epoch = alignedEpoch(localNow() - s.day * DAY_REAL);   // ancienne partie : on cale le calendrier sur l'horloge réelle
+  delete s.speed; delete s.paused;
   if (!PROP[s.prop] || (s.prop === 'online' && s.local > 0)) s.prop = PROPS.find(p => p.cat === (s.local || 0)).id;
   s.amen = s.amen || {};
   for (const t of s.teams) t.scrims = t.scrims || [];
@@ -1644,11 +1648,43 @@ const yearIdx = (d = S.day) => Math.floor(d / YEAR);
 const doyOf = (d = S.day) => d % YEAR;
 function dateLabel(d) {
   const y = FIRST_YEAR + yearIdx(d), doy = doyOf(d), w = Math.floor(doy / WEEK) + 1, dd = doy % WEEK + 1;
-  return { y, w, d: dd, short: `${y} S${w} J${dd}`, long: `Saison ${y} · Semaine ${w}/24 · Jour ${dd}` };
+  return { y, w, d: dd, short: S && S.epoch ? stampLabel(dayStart(d)) : `${y} S${w}`, long: `Saison ${y} · Semaine ${w}/24` };
 }
+
+/* ============================== TEMPS RÉEL ==============================
+   Le jeu suit l'horloge réelle : 1 semaine de compétition = 1 vrai jour (1 jour de jeu ≈ 3 h 26 min).
+   Les journées de match (7e jour de chaque semaine) commencent chaque soir à 20:00, heure locale du joueur.
+   Le monde continue d'avancer hors connexion : tout est rattrapé (et résumé) à la reconnexion. */
+const REAL_DAY = 864e5, DAY_REAL = REAL_DAY / WEEK, MATCH_HOUR = 20;
+const BANKRUPT_DAYS = 49;            // 7 semaines de jeu dans le rouge = 7 vrais jours
+const MAX_OFFLINE_DAYS = 14 * WEEK;  // au-delà de 14 jours d'absence, le club est mis en sommeil
+const EPOCH_OFF = REAL_DAY * 6 / WEEK - MATCH_HOUR * 36e5;          // le jour 7 de la semaine démarre à 20:00
+const localNow = (t = Date.now()) => t - new Date(t).getTimezoneOffset() * 6e4;   // « heure murale » locale en ms
+const alignedEpoch = lt => Math.floor((lt + EPOCH_OFF) / REAL_DAY) * REAL_DAY - EPOCH_OFF;
+const clockDay = () => Math.floor((localNow() - S.epoch) / DAY_REAL);
+const dayStart = d => S.epoch + d * DAY_REAL;
+const msUntilDay = d => dayStart(d) - localNow();
+const pad2 = n => String(n).padStart(2, '0');
+const WDAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+const hmOf = lt => { const x = new Date(lt); return `${pad2(x.getUTCHours())}:${pad2(x.getUTCMinutes())}`; };
+function stampLabel(lt) { const x = new Date(lt); return `${WDAYS[x.getUTCDay()]} ${pad2(x.getUTCDate())}/${pad2(x.getUTCMonth() + 1)} ${hmOf(lt)}`; }
+function whenLabel(lt) {   // « ce soir à 20:00 », « demain à 20:00 », « sam. 05/12 à 20:00 »
+  const dd = Math.floor(lt / REAL_DAY) - Math.floor(localNow() / REAL_DAY), x = new Date(lt);
+  if (dd <= 0) return `${x.getUTCHours() >= 18 ? 'ce soir' : 'aujourd\'hui'} à ${hmOf(lt)}`;
+  if (dd === 1) return `demain à ${hmOf(lt)}`;
+  return `${WDAYS[x.getUTCDay()]} ${pad2(x.getUTCDate())}/${pad2(x.getUTCMonth() + 1)} à ${hmOf(lt)}`;
+}
+function durTxt(ms) {
+  const m = Math.max(1, Math.round(ms / 6e4)); if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60); if (h < 24) return `${h} h ${pad2(m % 60)}`;
+  if (h < 72) return `${Math.floor(h / 24)} j ${h % 24} h`;
+  const j = Math.round(h / 24); return `${j} jours`;
+}
+const gameDur = n => durTxt(n * DAY_REAL);       // durée réelle de n jours de jeu
+const untilDay = d => durTxt(msUntilDay(d));      // temps réel restant avant le début du jour de jeu d
 function addLog(text, type = 'info') { S.log.unshift({ day: S.day, text, type }); if (S.log.length > 90) S.log.length = 90; }
 function inboxAdd(m) { m.id = uid(); m.day = S.day; S.inbox.unshift(m); if (S.inbox.length > 30) S.inbox.length = 30; }
-function notify(text, type = 'info', icon) { addLog(text, type); if (!QUIET || type === 'gold' || type === 'danger') toast(text, type, icon); }
+function notify(text, type = 'info', icon) { addLog(text, type); if (ABSENT) { if (typeof absNote === 'function') absNote(text, type); return; } if (!QUIET || type === 'gold' || type === 'danger') toast(text, type, icon); }
 
 /* ============================== JOUEURS ============================== */
 function genPseudo() { let s = pick(PS_A) + pick(PS_B) + pick(PS_C); if (chance(.1)) s = s.toUpperCase(); return s; }
@@ -1997,7 +2033,11 @@ function dailyUpdate() {
   }
   earn(streamIncome, 'stream'); S.fans += clubFans; earn(merchDaily(), 'merch');
   managerDaily();
-  for (const m of S.inbox.filter(m => m.expires && m.expires <= S.day && !m.done)) resolveInbox(m.id, false, true);
+  // Décisions non prises à temps. Si tu n'es pas connecté, le staff prolonge d'une saison les contrats en fin de course (si la trésorerie le permet).
+  for (const m of S.inbox.filter(m => m.expires && m.expires <= S.day && !m.done)) {
+    if (ABSENT && m.type === 'renew' && S.money > 0) { resolveInbox(m.id, true, false, 1); const p = S.players.find(x => x.id === m.pid); if (p) notify(`📝 En ton absence, le staff a prolongé ${p.pseudo} d'une saison (${fmtMoney(m.ask)}/sem).`, 'success'); }
+    else resolveInbox(m.id, false, true);
+  }
 }
 function managerDaily() {
   const m = S.manager; if (!m) return;
@@ -2147,6 +2187,7 @@ function intlDay(kind) {
   }
 }
 function pushEvent(ev) {
+  if (ABSENT) { if (typeof absEvent === 'function') absEvent(ev); return; }
   const live = S.settings.live;
   if (live === 'all' || (live === 'big' && ev.kind !== 'league')) TQ.push(ev);
   else if (ev.summary) toast(ev.summary, ev.place === 1 ? 'gold' : 'info', ev.kind === 'league' ? '📅' : '🏟️');
@@ -2283,9 +2324,10 @@ function checkObjectives() {
 function bankruptcyCheck() {
   if (S.money < 0) {
     S.debtDays++;
-    if (S.debtDays === 1) notify('🚨 Trésorerie négative ! 28 jours pour redresser la barre avant la faillite.', 'danger', '🚨');
-    else if (S.debtDays % 7 === 0 && S.debtDays < 28) notify(`🚨 Dans le rouge depuis ${S.debtDays} jours. Faillite dans ${28 - S.debtDays} jours !`, 'danger', '🚨');
-    if (S.debtDays >= 28) { S.gameOver = true; S.paused = true; if (typeof showGameOver === 'function') showGameOver(); }
+    if (S.debtDays === 1) notify(`🚨 Trésorerie négative ! Tu as ${gameDur(BANKRUPT_DAYS)} pour redresser la barre avant la faillite.`, 'danger', '🚨');
+    else if (S.debtDays % WEEK === 0 && S.debtDays < BANKRUPT_DAYS) notify(`🚨 Toujours dans le rouge. Faillite dans ${gameDur(BANKRUPT_DAYS - S.debtDays)} !`, 'danger', '🚨');
+    // Hors connexion, on ne fait jamais faillite : il reste au moins 1 vrai jour pour réagir au retour.
+    if (S.debtDays >= BANKRUPT_DAYS) { if (ABSENT) S.debtDays = BANKRUPT_DAYS - WEEK; else { S.gameOver = true; if (typeof showGameOver === 'function') showGameOver(); } }
   } else if (S.debtDays > 0) { S.debtDays = 0; addLog('✅ Trésorerie de nouveau positive.', 'success'); }
 }
 
@@ -2353,13 +2395,13 @@ function setNetLock(on, msg) {
   $('#netlock-msg').textContent = msg || 'Ta partie est en pause. Elle reprendra automatiquement dès que la sauvegarde dans le cloud sera de nouveau possible.';
 }
 function cloudConflict() {
-  CLOUD.conflict = true; if (S) S.paused = true;
+  CLOUD.conflict = true;
   openModal(`<h2>☁️ Partie ouverte ailleurs</h2><p>Ta partie vient d'être sauvegardée depuis un autre appareil ou un autre onglet. Pour ne rien écraser, cette fenêtre doit recharger la dernière version enregistrée dans le cloud.</p>
     <div class="acts"><button class="btn primary" id="cf-reload">🔄 Recharger ma partie</button></div>`, { closable: false });
   $('#cf-reload').onclick = () => location.reload();
 }
 function sessionExpired() {
-  CLOUD.expired = true; if (S) S.paused = true;
+  CLOUD.expired = true;
   setNetLock(false);
   openModal(`<h2>🔑 Session expirée</h2><p>Ta session de connexion a expiré. Reconnecte-toi pour reprendre ta partie (les toutes dernières secondes de jeu peuvent être perdues).</p>
     <div class="acts"><button class="btn primary" id="se-relog">Se reconnecter</button></div>`, { closable: false });
@@ -2519,12 +2561,57 @@ function initAuthEvents() {
 }
 
 /* ============================== DÉMARRAGE ============================== */
-let loopTimer = null, lastTs = 0, acc = 0, EST = null, dispMoney = 0, evOpen = false;
+let loopTimer = null, lastTs = 0, EST = null, dispMoney = 0, evOpen = false;
+/* Rattrapage du temps écoulé hors connexion (le monde continue sans toi) */
+const ABS = { day0: 0, money0: 0, fans0: 0, troph0: 0, w0: 0, l0: 0, events: [], notes: [], slept: 0 };
+function absNote(text, type) { if (['gold', 'danger', 'success', 'warn'].includes(type)) { ABS.notes.push({ text, type }); if (ABS.notes.length > 40) ABS.notes.shift(); } }
+function absEvent(ev) { ABS.events.push(ev); if (ABS.events.length > 60) ABS.events.shift(); }
+function beginAbsence() {
+  Object.assign(ABS, { day0: S.day, money0: S.money, fans0: S.fans, troph0: S.trophies.length, w0: S.stats.won, l0: S.stats.lost, events: [], notes: [], slept: 0 });
+  // Au-delà de 14 jours d'absence, le club est « mis en sommeil » : on ne simule que les 14 derniers jours.
+  const gap = clockDay() - S.day;
+  if (gap > MAX_OFFLINE_DAYS) { const k = Math.ceil((gap - MAX_OFFLINE_DAYS) / WEEK) * WEEK; S.epoch += k * DAY_REAL; ABS.slept = k; }
+  ABSENT = true; QUIET = true; TQ.length = 0;
+  const ov = $('#catchup'); if (ov) ov.classList.remove('hidden');
+}
+function endAbsence() {
+  ABSENT = false; QUIET = false; TQ.length = 0;
+  const ov = $('#catchup'); if (ov) ov.classList.add('hidden');
+  const days = S.day - ABS.day0, dm = S.money - ABS.money0, df = S.fans - ABS.fans0, w = S.stats.won - ABS.w0, l = S.stats.lost - ABS.l0, tr = S.trophies.slice(ABS.troph0);
+  dispMoney = S.money; EST = estimates(); CLOUD.dirty = true; renderAll();
+  if (days < 1) return;
+  const evs = ABS.events.slice(-14).reverse(), notes = ABS.notes.slice(-12).reverse();
+  const pending = S.inbox.filter(m => !m.done && ['raise', 'transfer', 'renew'].includes(m.type)).length;
+  openModal(`<h2>🌙 Pendant ton absence…</h2>
+    <p class="muted">Le club a continué de tourner pendant <b>${gameDur(days)}</b> (${days >= WEEK ? `${Math.round(days / WEEK)} semaine(s) de compétition` : `${days} jour(s) de jeu`}). Ton staff a géré l'entraînement en ton absence.</p>
+    ${ABS.slept ? `<div class="infobox small">💤 Absence de plus de 14 jours : le club a été mis en sommeil le reste du temps.</div>` : ''}
+    <div class="grid three mt8" style="gap:8px">
+      <div class="card kpi" style="--glow:rgba(16,185,129,.2)"><div class="k-lab">💰 Trésorerie</div><div class="k-val ${dm >= 0 ? 'c-green' : 'c-red'}">${fmtSigned(dm)}</div><div class="k-sub">maintenant ${fmtMoney(S.money)}</div></div>
+      <div class="card kpi" style="--glow:rgba(236,72,153,.2)"><div class="k-lab">❤️ Fans</div><div class="k-val c-violet">${df >= 0 ? '+' : '−'}${fmtNum(Math.abs(df))}</div><div class="k-sub">total ${fmtNum(S.fans)}</div></div>
+      <div class="card kpi" style="--glow:rgba(251,191,36,.2)"><div class="k-lab">⚔️ Matchs officiels</div><div class="k-val">${w}V - ${l}D</div><div class="k-sub">${tr.length ? `${tr.length} trophée(s) 🏆` : 'aucun trophée'}</div></div>
+    </div>
+    ${evs.length ? `<h3 class="mt12">📺 Résultats</h3>${evs.map(ev => `<details class="inbox-item"><summary><b>${ev.title}</b>${ev.summary ? ` — <span class="${ev.place === 1 ? 'c-amber' : 'muted'}">${esc(ev.summary)}</span>` : ''}</summary><div class="tlog small mt8">${ev.lines.map(x => `<div class="ln">${x}</div>`).join('')}</div></details>`).join('')}` : ''}
+    ${notes.length ? `<h3 class="mt12">📰 Faits marquants</h3>${notes.map(n => `<div class="small ${n.type === 'danger' ? 'c-red' : n.type === 'gold' ? 'c-amber' : n.type === 'success' ? 'c-green' : 'muted'}" style="margin:3px 0">• ${n.text}</div>`).join('')}` : ''}
+    ${S.money < 0 ? `<div class="warnbox small mt8">🚨 Ta trésorerie est négative : faillite dans <b>${gameDur(BANKRUPT_DAYS - S.debtDays)}</b> si rien ne change.</div>` : ''}
+    ${pending ? `<div class="infobox small mt8">📬 ${pending} décision(s) t'attendent dans la boîte de réception.</div>` : ''}
+    <div class="acts"><button class="btn primary" data-close>Reprendre la gestion</button></div>`, { wide: true });
+}
+/* Fait avancer le monde jusqu'à l'heure réelle. Hors rattrapage, un jour de jeu à la fois (et on s'arrête pour diffuser un match). */
+function syncClock() {
+  if (S.gameOver || CLOUD.lock || CLOUD.conflict || CLOUD.expired) return;
+  if (!ABSENT && (evOpen || TQ.length)) return;
+  let target = clockDay(); if (target <= S.day) return;
+  if (!ABSENT && target - S.day > 2) { beginAbsence(); target = clockDay(); }
+  const lim = ABSENT ? 30 : 1; let n = 0;
+  while (S.day < target && n < lim && !S.gameOver) { advanceDay(); n++; if (!ABSENT && TQ.length) break; }
+  CLOUD.dirty = true; EST = estimates();
+  if (ABSENT) { const t = $('#catchup-txt'); if (t) t.textContent = `${S.day - ABS.day0} / ${target - ABS.day0} jours de jeu`; if (S.day >= target || S.gameOver) endAbsence(); }
+  else requestRender();
+}
 function startGame(isNew) {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   Object.assign(UI, { tab: 'home', sub: {}, shopTeam: null, compTeam: null });
-  TQ.length = 0; acc = 0; evOpen = false; dispMoney = S.money; refreshSeats(); EST = estimates();
-  if (!isNew && S.pendingPacks.length === 0) S.paused = false;
+  TQ.length = 0; evOpen = false; ABSENT = false; QUIET = false; dispMoney = S.money; refreshSeats(); EST = estimates();
   renderAll();
   clearInterval(loopTimer); lastTs = performance.now(); loopTimer = setInterval(tick, 100);
   if (isNew) openModal(`<h2>🚀 ${esc(S.clubName)} est né !</h2>
@@ -2532,14 +2619,14 @@ function startGame(isNew) {
     <div class="infobox small"><b>Comment ça marche ?</b><br>
     1️⃣ <b>Ouvre ton pack de départ</b> : il contient tes premiers joueurs.<br>
     2️⃣ Laisse l'entraînement en <b>🤖 Auto</b> : le staff alterne entraînement, scrims, stream et repos.<br>
-    3️⃣ Lance le temps avec <b>▶</b> ou saute directement au <b>⏭ Prochain match</b>.<br>
+    3️⃣ <b>Le temps est réel</b> : 1 semaine de compétition = 1 vrai jour. Les matchs officiels se jouent <b>chaque soir à 20:00</b> (ton premier : <b>${whenLabel(dayStart(CAL.split1[0]))}</b>), même si tu n'es pas connecté — tu auras un résumé à ton retour.<br>
     4️⃣ Termine champion de ta division pour <b>monter</b> : ${GAMES[S.startGame].tiers.join(' → ')}, puis ${GAMES[S.startGame].mid} et ${GAMES[S.startGame].worlds}.<br>
     5️⃣ Renforce l'équipe aux <b>enchères du mercato</b>.<br>
     6️⃣ Loue un <b>local</b> pour réunir tes joueurs, puis équipe chaque poste au <b>marché</b> (PC, écran, souris, chaise…).<br>
+    ⏳ Pas de raccourci : on progresse <b>petit à petit</b>, jour après jour. Repasse régulièrement gérer ton club !<br>
     ☁️ Ta partie est <b>sauvegardée en continu sur ton compte</b> : reconnecte-toi sur n'importe quel appareil pour la retrouver.</div>
     <div class="acts"><button class="btn primary" id="go-pack">🎁 Ouvrir mon pack de départ</button></div>`, { closable: false }) && ($('#go-pack').onclick = () => { $$('.modal-bg').forEach(m => m.remove()); openPendingPack(); });
-  else offlineGains();
-  if (S.gameOver) showGameOver();
+  if (S.gameOver) showGameOver(); else syncClock();
 }
 async function logout() {
   if (!S) return;
@@ -2554,17 +2641,9 @@ async function doSignOut(msg) {
   try { await CLOUD.sb.auth.signOut(); } catch (e) { /* déconnexion locale quand même */ }
   showAuth('signin', msg || '');
 }
-function offlineGains() {
-  const mins = (Date.now() - S.lastSaved) / 60000; if (mins < 3 || S.gameOver) return;
-  const e = estimates(), passive = e.inc.merch / 7 + e.inc.sponsors / 7;
-  const gain = Math.round(passive * Math.min(mins, 480) * .15); if (gain <= 0) return;
-  earn(gain, 'other'); dispMoney = S.money; CLOUD.dirty = true;
-  const h = Math.floor(mins / 60), mm = Math.round(mins % 60);
-  openModal(`<h2>🌙 Pendant ton absence…</h2><p>Absent <b>${h ? h + ' h ' : ''}${mm} min</b> : ventes de merch et visibilité sponsors ont rapporté <b class="c-green">+${fmtMoney(gain)}</b>.</p><p class="tiny dim">Gains hors-ligne plafonnés à 8 h.</p><div class="acts"><button class="btn primary" data-close>Super !</button></div>`);
-}
 function showGameOver() {
   if ($('#gameover')) return;
-  openModal(`<div id="gameover"><h2 class="c-red">💀 FAILLITE</h2><p>Après 28 jours dans le rouge, les huissiers ont saisi les PC. <b>${esc(S.clubName)}</b> ferme ses portes.</p>
+  openModal(`<div id="gameover"><h2 class="c-red">💀 FAILLITE</h2><p>Après une semaine dans le rouge, les huissiers ont saisi les PC. <b>${esc(S.clubName)}</b> ferme ses portes.</p>
     <div class="kv"><span>Saisons jouées</span><b>${yearIdx() + 1}</b></div><div class="kv"><span>Trophées</span><b>${S.trophies.length}</b></div><div class="kv"><span>Fans</span><b>${fmtNum(S.fans)}</b></div>
     <div class="acts"><button class="btn" id="go-export">📤 Exporter</button><button class="btn danger" id="go-logout">Se déconnecter</button><button class="btn primary" id="go-restart">🔄 Refonder le club</button></div></div>`, { closable: false });
   $('#go-restart').onclick = () => { $('#modal-root').innerHTML = ''; resetSave(); };
@@ -2573,7 +2652,7 @@ function showGameOver() {
 }
 function resetSave() {
   const keep = { user: USER, clubName: S.clubName, clubTag: S.clubTag, color: S.color, game: S.startGame };
-  S = newGame(keep); initNewClub(keep.game); TQ.length = 0; evOpen = false; dispMoney = S.money; acc = 0;
+  S = newGame(keep); initNewClub(keep.game); TQ.length = 0; evOpen = false; dispMoney = S.money;
   CLOUD.dirty = true; cloudSave(true); EST = estimates(); UI.tab = 'home'; renderAll();
   toast('🔄 Nouveau départ ! Ouvre ton pack de départ.', 'info');
   openPendingPack();
@@ -2600,7 +2679,7 @@ function applyImport(text) {
   try {
     const data = parseImport(text);
     confirmModal('📥 Importer cette sauvegarde ?', `Club « <b>${esc(data.clubName || '?')}</b> » · ${dateLabel(data.day).long} · ${fmtMoney(data.money)}.<br>La progression actuelle de ton compte sera <b>remplacée</b> dans le cloud.`, 'Importer', () => {
-      S = normalize(data); S.user = USER; TQ.length = 0; dispMoney = S.money; acc = 0;
+      S = normalize(data); S.user = USER; S.epoch = alignedEpoch(localNow() - S.day * DAY_REAL); TQ.length = 0; dispMoney = S.money;
       CLOUD.dirty = true; saveGame(false); EST = estimates(); UI.tab = 'home'; renderAll();
     });
   } catch (e) { toast('Import impossible : ' + e.message, 'danger'); }
@@ -2608,6 +2687,7 @@ function applyImport(text) {
 
 /* ============================== TOASTS & MODALES ============================== */
 function toast(msg, type = 'info', icon) {
+  if (ABSENT) return;
   const box = $('#toasts'); if (!box) return;
   const el = document.createElement('div'); el.className = `toast ${type}`;
   el.innerHTML = `<span class="ic">${icon || { success: '✅', warn: '⚠️', danger: '⛔', info: 'ℹ️', gold: '🏆' }[type] || 'ℹ️'}</span><span>${msg}</span>`;
@@ -2679,7 +2759,7 @@ function showPackOpening(type, game) {
   $('#pk-ok', m.el).onclick = () => {
     addPackPlayers(players); m.close();
     notify(`${P.icon} ${players.length} joueur(s) rejoignent ${S.teams.find(t => t.game === game).name} !`, 'success', '🃏');
-    if (S.paused && !S.pendingPacks.length && S.day === 0) { toast('▶ Lance le temps ou clique sur « ⏭ Prochain match » !', 'info', '⏱️'); }
+    if (!S.pendingPacks.length && S.stats.matches === 0) toast(`📅 Premier match officiel ${whenLabel(dayStart(nextMatchDay()))}. D'ici là : entraînement, mercato et setups !`, 'info', '⏱️');
     if (S.pendingPacks.length) setTimeout(openPendingPack, 300);
     saveGame(true); refresh();
   };
@@ -2717,14 +2797,16 @@ function renderHeader(force) {
   const hn = $('#h-net'); hn.textContent = fmtSigned(EST.netWeek); hn.style.color = EST.netWeek >= 0 ? 'var(--cyan)' : 'var(--red)';
   $('#h-fans').textContent = fmtNum(S.fans); $('#h-troph').textContent = S.trophies.length;
   $('#h-date').textContent = dateLabel(S.day).long;
-  const nd = nextMatchDay() - S.day;
-  $('#h-phase').textContent = `${phaseOf(doyOf()).name} · prochain match ${nd <= 0 ? 'aujourd\'hui' : nd === 1 ? 'demain' : `dans ${nd} j`}`;
-  $('#h-daybar').style.width = acc / DAY_MS * 100 + '%';
+  $('#h-phase').textContent = phaseOf(doyOf()).name;
+  $('#h-daybar').style.width = clamp((localNow() - dayStart(S.day)) / DAY_REAL, 0, 1) * 100 + '%';
+  const nd = nextMatchDay(), ms = msUntilDay(nd), live = evOpen;
+  $('#h-next').textContent = live ? '🔴 Match en cours' : whenLabel(dayStart(nd));
+  $('#h-count').textContent = live ? 'diffusion en direct' : ms > 0 ? `dans ${durTxt(ms)}` : 'imminent…';
+  $('.clock').classList.toggle('live', live || ms < 36e5);
   if (force) { $('#h-club').textContent = S.clubName; const lg = $('#h-logo'); lg.textContent = S.clubTag; lg.style.setProperty('--c', S.color); $('#h-user').textContent = CLOUD.pseudo; }
   const cb = cloudBadge(); if (cb !== renderHeader.cb) { $('#h-cloud').innerHTML = cb; renderHeader.cb = cb; }
   const lvl = repLevel();
-  $('#h-rep').textContent = `⭐ ${REP_LEVELS[lvl].name} (niv. ${lvl})${S.debtDays > 0 ? ` · 🚨 Faillite dans ${28 - S.debtDays} j` : ''}`;
-  $$('.speed .btn[data-v]').forEach(b => { const v = +b.dataset.v; b.classList.toggle('on', v === 0 ? S.paused : (!S.paused && S.speed === v)); });
+  $('#h-rep').textContent = `⭐ ${REP_LEVELS[lvl].name} (niv. ${lvl})${S.debtDays > 0 ? ` · 🚨 Faillite dans ${gameDur(BANKRUPT_DAYS - S.debtDays)}` : ''}`;
 }
 
 /* ============================== COMPOSANTS ============================== */
@@ -2747,9 +2829,8 @@ const contractTxt = p => p.contractEnd < 0 ? '—' : `fin ${FIRST_YEAR + p.contr
 function advisorTips() {
   const tips = [];
   if (S.pendingPacks.length) tips.push(['🎁', `Tu as ${S.pendingPacks.length} pack(s) de départ à ouvrir.`, 'good', '<button class="btn sm primary" data-act="openPack">Ouvrir</button>']);
-  if (S.paused && !S.pendingPacks.length && !S.gameOver) tips.push(['⏸', 'Le temps est en pause. Lance-le (▶) ou saute au prochain match (⏭).', 'warn', '<button class="btn sm primary" data-act="speed" data-v="1">▶ Lancer</button>']);
-  if (S.money < 0) tips.push(['🚨', `Trésorerie négative : faillite dans ${28 - S.debtDays} jours. Passe une équipe en Streaming, vends un joueur ou emprunte.`, 'danger', '<button class="btn sm" data-act="goto" data-tab="club" data-sub="bank">🏦 Banque</button>']);
-  else if (EST && EST.netWeek < 0 && S.money < -EST.netWeek * 4) tips.push(['📉', `Tu perds ${fmtMoney(-EST.netWeek)}/semaine : il te reste environ ${Math.max(0, Math.floor(S.money / -EST.netWeek))} semaines de trésorerie.`, 'warn', '']);
+  if (S.money < 0) tips.push(['🚨', `Trésorerie négative : faillite dans ${gameDur(BANKRUPT_DAYS - S.debtDays)}. Passe une équipe en Streaming, vends un joueur ou emprunte.`, 'danger', '<button class="btn sm" data-act="goto" data-tab="club" data-sub="bank">🏦 Banque</button>']);
+  else if (EST && EST.netWeek < 0 && S.money < -EST.netWeek * 4) tips.push(['📉', `Tu perds ${fmtMoney(-EST.netWeek)}/semaine : il te reste environ ${Math.max(0, Math.floor(S.money / -EST.netWeek))} jour(s) réels de trésorerie (1 semaine de jeu = 1 jour).`, 'warn', '']);
   for (const t of S.teams) {
     const G = GAMES[t.game], n = playersOf(t).length, tp = teamPower(t);
     if (n < G.size && !S.pendingPacks.some(p => p.game === t.game)) tips.push(['⚠️', `${t.name} n'a que ${n}/${G.size} joueurs : forfait garanti au prochain match !`, 'danger', `<button class="btn sm" data-act="goto" data-tab="recruit" data-g="${t.game}">Recruter</button>`]);
@@ -2771,25 +2852,24 @@ function advisorTips() {
 }
 const GUIDE = [
   ['Ouvrir le pack de départ', () => S.stats.packs > 0, 'openPack', ''],
-  ['Lancer le temps (▶ ou ⏭)', () => S.day > 0, 'speed', '1'],
-  ['Jouer ton premier match officiel', () => S.stats.matches > 0, 'skip', ''],
+  ['Recruter au mercato (enchères)', () => S.stats.signedBids > 0, 'goto', 'recruit'],
+  ['Disputer ton premier match officiel (20:00)', () => S.stats.matches > 0, 'goto', 'comp'],
   ['Louer un premier local', () => S.local >= 1, 'goto', 'club'],
   ['Équiper un poste au local', () => S.players.some(p => p.team && p.station && Object.keys(p.station.items).length), 'goto', 'shop'],
   ['Signer un sponsor', () => S.stats.sponsorsSigned > 0, 'goto', 'club'],
-  ['Faire une offre au mercato', () => S.stats.bids > 0, 'goto', 'recruit'],
   ['Construire un espace de loisirs', () => Object.values(S.leisure).some(v => v > 0), 'goto', 'club']
 ];
 function nextMatchCard() {
   const items = S.teams.map(t => { const o = nextOpponent(t); return o ? { t, o } : null; }).filter(Boolean);
   if (!items.length) {
     const nd = nextMatchDay(); const doy = doyOf(nd);
-    return `<div class="infobox small">Prochain événement le <b>${dateLabel(nd).short}</b> : ${doy === CAL.playoffs1 || doy === CAL.playoffs2 ? 'playoffs' : doy === CAL.mid ? 'événement international de mi-saison' : doy === CAL.worlds ? 'championnats du monde' : 'reprise du championnat'}.</div>`;
+    return `<div class="infobox small">Prochain événement <b>${whenLabel(dayStart(nd))}</b> (dans ${untilDay(nd)}) : ${doy === CAL.playoffs1 || doy === CAL.playoffs2 ? 'playoffs' : doy === CAL.mid ? 'événement international de mi-saison' : doy === CAL.worlds ? 'championnats du monde' : 'reprise du championnat'}.</div>`;
   }
   return items.map(({ t, o }) => {
     const tp = teamPower(t), G = GAMES[t.game], ch = tp.ok ? winChance(tp.total, o.power, o.bo) : 0, nd = o.day - S.day;
     return `<div class="nextmatch mb8" style="margin-bottom:10px">
       <div class="side"><div class="tlogo" style="background:${S.color}">${esc(S.clubTag)}</div><b>${esc(t.name)}</b><span class="tiny muted">Puissance ${tp.ok ? tp.total.toFixed(1) : '—'}</span></div>
-      <div class="side"><span class="tiny muted">${G.icon} ${esc(leagueName(t))} · J${o.round}/7 · BO${o.bo}</span><span class="vs">VS</span><span class="tiny ${nd <= 1 ? 'c-amber' : 'muted'}">${nd <= 0 ? 'aujourd\'hui' : nd === 1 ? 'demain' : `dans ${nd} jours`}</span>
+      <div class="side"><span class="tiny muted">${G.icon} ${esc(leagueName(t))} · J${o.round}/7 · BO${o.bo}</span><span class="vs">VS</span><span class="tiny ${msUntilDay(o.day) < 6 * 36e5 ? 'c-amber' : 'muted'}">${whenLabel(dayStart(o.day))}<br>dans ${untilDay(o.day)}</span>
         <span class="chance ${ch >= .6 ? 'c-green' : ch >= .4 ? 'c-amber' : 'c-red'}" title="Chances estimées (le hasard du jour peut tout changer)">${tp.ok ? Math.round(ch * 100) + ' %' : 'Forfait'}</span></div>
       <div class="side"><div class="tlogo" style="background:hsl(${(o.L.ai.find(a => a.id === o.oid) || {}).hue || 200},60%,60%)">${esc((o.L.ai.find(a => a.id === o.oid) || {}).tag || '???')}</div><b>${esc(o.name)}</b><span class="tiny muted">Puissance ~${o.power.toFixed(0)}</span></div></div>`;
   }).join('');
@@ -2801,14 +2881,14 @@ function vHome() {
   return `
   <div class="grid two">
     <section class="card"><h3>🧭 Conseiller du club</h3>${advisorTips().map(([ic, txt, cls, btn]) => `<div class="tip ${cls}"><span class="ti">${ic}</span><span>${txt}</span>${btn}</div>`).join('')}</section>
-    <section class="card"><h3>⚔️ Prochains matchs <span class="sp"></span><button class="btn xs primary" data-act="skip">⏭ Y aller</button></h3>${nextMatchCard()}</section>
+    <section class="card"><h3>⚔️ Prochains matchs <span class="sp"></span><span class="tiny muted">coup d'envoi à 20:00</span></h3>${nextMatchCard()}</section>
   </div>
   ${S.settings.guide && guideDone < GUIDE.length ? `<section class="card section-gap"><h3>🎓 Premiers pas <span class="sp"></span><span class="tiny muted">${guideDone}/${GUIDE.length}</span><button class="btn xs ghost" data-act="hideGuide">Masquer</button></h3>
     <div class="grid three" style="gap:6px">${GUIDE.map(([n, ck, act, v]) => { const d = ck(); return `<div class="guide-step ${d ? 'done' : ''}"><span class="ck">${d ? '✔' : ''}</span><span class="grow">${n}</span>${d ? '' : `<button class="btn xs" data-act="${act}" ${act === 'goto' ? `data-tab="${v}"` : `data-v="${v}"`}>Go</button>`}</div>`; }).join('')}</div></section>` : ''}
   <div class="grid kpis section-gap">
     ${kpi('Trésorerie', `<span class="${S.money < 0 ? 'c-red' : 'c-green'}">${fmtMoney(S.money)}</span>`, `${fmtSigned(e.netWeek)} par semaine`, 'rgba(16,185,129,.25)', '💰')}
     ${kpi('Revenus / sem.', `<span class="c-cyan">${fmtMoney(e.incWeek)}</span>`, 'stream, merch, sponsors, ligue', 'rgba(34,211,238,.25)', '📈')}
-    ${kpi('Dépenses / sem.', `<span class="c-red">${fmtMoney(e.expWeek)}</span>`, `prélevées dans ${WEEK - S.day % WEEK} j`, 'rgba(244,63,94,.22)', '📉')}
+    ${kpi('Dépenses / sem.', `<span class="c-red">${fmtMoney(e.expWeek)}</span>`, `prélevées dans ${untilDay((Math.floor(S.day / WEEK) + 1) * WEEK)}`, 'rgba(244,63,94,.22)', '📉')}
     ${kpi('Fans', `<span class="c-violet">${fmtNum(S.fans)}</span>`, `${S.teams.length} section(s) · ${seatsUsed()} joueurs`, 'rgba(236,72,153,.22)', '❤️')}
     ${kpi('Notoriété', REP_LEVELS[lvl].name, lvl < 9 ? `→ ${REP_LEVELS[lvl + 1].name} (${Math.round(prog * 100)} %)` : 'Niveau maximum', 'rgba(245,158,11,.25)', '⭐', `<div class="mt8">${bar(prog * 100, 'g-amber')}</div>`)}
     ${kpi('Palmarès', `<span class="c-amber">${S.trophies.length} 🏆</span>`, `${S.stats.won}V - ${S.stats.lost}D en officiel`, 'rgba(251,191,36,.22)', '🏆')}
@@ -2816,7 +2896,7 @@ function vHome() {
   <div class="grid two section-gap">
     <section class="card"><h3>📬 Boîte de réception</h3>
       ${inbox.length ? inbox.map(m => `<div class="inbox-item" style="${m.done ? 'opacity:.55' : ''}"><div class="row between"><b>${m.title}</b><span class="tiny dim">${dateLabel(m.day).short}</span></div><div class="small muted mt8">${m.text}</div>
-        <div class="row mt8 wrap">${m.done ? `<span class="pill">${m.result || 'Traité'}</span>` : m.type === 'renew' ? `${[1, 2, 3].map(y => `<button class="btn sm green" data-act="inbox" data-id="${m.id}" data-v="1" data-y="${y}">Prolonger ${y} saison${y > 1 ? 's' : ''}</button>`).join('')}<button class="btn sm danger" data-act="inbox" data-id="${m.id}" data-v="0">Laisser partir</button><span class="tiny dim">répondre sous ${m.expires - S.day} j</span>` : (m.type === 'raise' || m.type === 'transfer') ? `<button class="btn sm green" data-act="inbox" data-id="${m.id}" data-v="1">✔ Accepter</button><button class="btn sm danger" data-act="inbox" data-id="${m.id}" data-v="0">✘ Refuser</button><span class="tiny dim">expire dans ${m.expires - S.day} j</span>` : `<button class="btn xs" data-act="inbox" data-id="${m.id}" data-v="x">Archiver</button>`}</div></div>`).join('') : '<div class="empty">Aucun message.</div>'}
+        <div class="row mt8 wrap">${m.done ? `<span class="pill">${m.result || 'Traité'}</span>` : m.type === 'renew' ? `${[1, 2, 3].map(y => `<button class="btn sm green" data-act="inbox" data-id="${m.id}" data-v="1" data-y="${y}">Prolonger ${y} saison${y > 1 ? 's' : ''}</button>`).join('')}<button class="btn sm danger" data-act="inbox" data-id="${m.id}" data-v="0">Laisser partir</button><span class="tiny dim">répondre sous ${untilDay(m.expires)}</span>` : (m.type === 'raise' || m.type === 'transfer') ? `<button class="btn sm green" data-act="inbox" data-id="${m.id}" data-v="1">✔ Accepter</button><button class="btn sm danger" data-act="inbox" data-id="${m.id}" data-v="0">✘ Refuser</button><span class="tiny dim">expire dans ${untilDay(m.expires)}</span>` : `<button class="btn xs" data-act="inbox" data-id="${m.id}" data-v="x">Archiver</button>`}</div></div>`).join('') : '<div class="empty">Aucun message.</div>'}
     </section>
     <section class="card"><h3>📰 Journal du club</h3><div class="log">${S.log.slice(0, 45).map(l => `<div class="l ${l.type}"><span class="d">${dateLabel(l.day).short}</span><span>${l.text}</span></div>`).join('') || '<div class="empty">Rien pour le moment.</div>'}</div></section>
   </div>
@@ -2850,7 +2930,7 @@ function drawCharts() {
 function playerCard(p, t, starter) {
   const o = ovrOf(p), exp = expectedSalary(p), badges = [];
   badges.push(starter ? '<span class="pill cyan">Titulaire</span>' : '<span class="pill">Remplaçant</span>');
-  if (p.restDays > 0) badges.push(`<span class="pill violet">🛌 ${p.restDays} j</span>`);
+  if (p.restDays > 0) badges.push(`<span class="pill violet">🛌 ${gameDur(p.restDays)}</span>`);
   if (p.fatigue >= 80) badges.push('<span class="pill red pulse">⚠ Burnout</span>');
   if (p.contractEnd <= yearIdx()) badges.push('<span class="pill amber">📝 Fin de contrat</span>');
   return `<div class="pcard ${starter ? '' : 'sub'}">
@@ -2859,7 +2939,7 @@ function playerCard(p, t, starter) {
     ${statLine('Mécanique', p.mech, 'g-cyan')}${statLine('Stratégie', p.strat, 'g-violet')}${statLine('Moral', p.morale, moraleCls(p.morale))}${statLine('Fatigue', p.fatigue, fatigueCls(p.fatigue))}
     ${p.mains ? `<div class="tiny muted">${MAINS[p.game].label} : <b class="c-cyan">${p.mains.map(esc).join(', ')}</b></div>` : ''}
     <div class="row between tiny"><span class="muted">Potentiel <b class="c-amber">${Math.round(p.potential)}</b> · ${contractTxt(p)}</span><span class="muted"><b class="${p.salary < exp * .8 ? 'c-red' : ''}">${fmtMoney(p.salary)}</b>/sem</span></div>
-    <div class="pacts"><button class="btn xs" data-act="rest" data-id="${p.id}" ${p.restDays > 0 ? 'disabled' : ''}>🛌 Repos 3 j</button><button class="btn xs" data-act="contract" data-id="${p.id}">📝 Contrat</button><button class="btn xs" data-act="setup" data-id="${p.id}">🖥️ Setup</button><button class="btn xs danger" data-act="release" data-id="${p.id}">Libérer</button></div></div>`;
+    <div class="pacts"><button class="btn xs" data-act="rest" data-id="${p.id}" ${p.restDays > 0 ? 'disabled' : ''} title="3 jours de jeu ≈ 10 h réelles">🛌 Repos 10 h</button><button class="btn xs" data-act="contract" data-id="${p.id}">📝 Contrat</button><button class="btn xs" data-act="setup" data-id="${p.id}">🖥️ Setup</button><button class="btn xs danger" data-act="release" data-id="${p.id}">Libérer</button></div></div>`;
 }
 function vTeams() {
   if (!S.teams.length) return '<div class="empty">Aucune équipe.</div>';
@@ -2896,7 +2976,7 @@ function vMarket() {
   const G = GAMES[mk.game], att = clubAttract(mk.game);
   return `<div class="card"><div class="row between wrap"><div class="row wrap">${GAME_ORDER.map(g => `<button class="btn sm ${g === mk.game ? 'on' : ''}" data-act="mkGame" data-v="${g}">${GAMES[g].icon} ${GAMES[g].short}${S.teams.some(t => t.game === g) ? '' : ' 🔒'}</button>`).join('')}</div>
       <div class="row"><span class="tiny muted">Attractivité de ton club ${help(attractParts(mk.game).map(([n, v]) => `${n} : +${Math.round(v)}`).join(' · '))}</span><b class="c-cyan">${att}/100</b></div></div>
-    <p class="tiny muted mt8">📖 <b>Comment ça marche :</b> clique sur « Faire une offre » et propose un salaire, une durée, une prime et une place de titulaire. Les clubs rivaux enchérissent aussi pendant <b>3 jours</b>. Le joueur choisit ensuite la meilleure proposition <b>selon l'argent ET l'attractivité de ta structure</b> (notoriété, locaux, matériel, division, coach…). Plus un joueur est fort, plus il est exigeant.</p>
+    <p class="tiny muted mt8">📖 <b>Comment ça marche :</b> clique sur « Faire une offre » et propose un salaire, une durée, une prime et une place de titulaire. Les clubs rivaux enchérissent aussi pendant <b>3 jours de jeu (≈ 10 h réelles)</b>. Le joueur choisit ensuite la meilleure proposition <b>selon l'argent ET l'attractivité de ta structure</b> (notoriété, locaux, matériel, division, coach…). Plus un joueur est fort, plus il est exigeant.</p>
     <div class="filters mt8">
       <input class="input" id="mk-q" placeholder="🔍 Pseudo…" value="${esc(mk.q)}" style="width:150px">
       <select class="input" id="mk-role"><option value="all">Tous les rôles</option>${G.roles.map(r => `<option ${mk.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
@@ -2929,7 +3009,7 @@ function renderMarketTable() {
       <td><div class="row" style="gap:8px">${faceBox(p, 30)}<div>${p.flag} <b>${esc(p.pseudo)}</b>${p.trait ? ` <span title="${esc(TRAITS[p.trait].name + ' : ' + TRAITS[p.trait].desc)}">${TRAITS[p.trait].icon}</span>` : ''}<div class="tiny dim">${esc(p.first)} ${esc(p.last)}</div></div></div></td><td><span class="role">${esc(p.role)}</span></td><td>${p.age}</td>
       <td>${ovrChip(o)} <span class="rar ${r.id}">${r.name}</span></td><td class="c-amber">${Math.round(p.potential)}</td><td class="tiny muted">${Math.round(p.mech)} / ${Math.round(p.strat)}</td>
       <td class="tiny">${fmtNum(p.fans)}</td><td><b>${fmtMoney(p.ask)}</b>/sem</td><td title="${esc(it.t)}"><span style="font-size:16px">${it.e}</span> <span class="tiny ${it.c}">${it.t.split(' :')[0]}</span></td>
-      <td>${b ? `<button class="btn xs on" data-act="bid" data-id="${p.id}">🔨 En cours (J-${b.deadline - S.day})</button>` : `<button class="btn xs ${owned ? 'primary' : ''}" data-act="bid" data-id="${p.id}" ${owned ? '' : 'disabled title="Ouvre d\'abord cette section (Club → Sections)"'}>Faire une offre</button>`}</td></tr>`; }).join('') : '<tr><td colspan="10" class="empty">Aucun joueur ne correspond à ces filtres.</td></tr>'}
+      <td>${b ? `<button class="btn xs on" data-act="bid" data-id="${p.id}">🔨 En cours (${untilDay(b.deadline)})</button>` : `<button class="btn xs ${owned ? 'primary' : ''}" data-act="bid" data-id="${p.id}" ${owned ? '' : 'disabled title="Ouvre d\'abord cette section (Club → Sections)"'}>Faire une offre</button>`}</td></tr>`; }).join('') : '<tr><td colspan="10" class="empty">Aucun joueur ne correspond à ces filtres.</td></tr>'}
     </tbody></table><div class="tiny dim" style="padding:8px">${rows.length} joueur(s) affiché(s) sur ${(S.market[mk.game] || []).length} agents libres en ${GAMES[mk.game].name}. Le marché évolue chaque semaine.</div>`;
 }
 function bidModal(p) {
@@ -2964,7 +3044,7 @@ function bidModal(p) {
   $('#bd-ok', m.el).onclick = () => {
     if (st.bonus > S.money) return toast('Tu n\'as pas assez d\'argent pour cette prime.', 'danger');
     const b = placeBid(p, st); if (!b) return;
-    m.close(); toast(`🔨 Offre envoyée à ${p.pseudo}. Décision dans ${b.deadline - S.day} jour(s).`, 'info', '🔨'); refresh();
+    m.close(); toast(`🔨 Offre envoyée à ${p.pseudo}. Décision dans ${untilDay(b.deadline)}.`, 'info', '🔨'); refresh();
   };
 }
 function vBids() {
@@ -3003,7 +3083,7 @@ function vComp() {
       <div class="infobox small mt12">📖 <b>Règles :</b> 7 journées (BO${G.bo.league}) puis playoffs du top 4 (BO${G.bo.playoffs}). ${t.tier < 2 ? `<b>Le champion des playoffs monte</b> en ${esc(G.tiers[t.tier + 1])}.` : `Top 2 du printemps → <b>${esc(G.mid)}</b>. Champion du printemps ou top 2 de l'été → <b>${esc(G.worlds)}</b>.`} ${t.tier > 0 ? 'Le dernier de la saison régulière descend.' : ''} Ligue : ${t.tier ? `revenus de ${fmtMoney(stipendOf(t))}/sem.` : 'pas de revenus de ligue en Division 2.'}</div>
     </section>
     <section class="card"><h3>🗓️ Calendrier ${dateLabel(S.day).y}</h3><div class="cal" style="max-height:470px;overflow:auto">
-      ${cal.map(([d, n], i) => { const isLeague = /journée/.test(n); let opp = ''; if (isLeague) { const sp = d < CAL.mid ? 0 : 1, idx = (sp ? CAL.split2 : CAL.split1).indexOf(d); const cur = (sp === 0 && doy <= CAL.playoffs1) || (sp === 1 && doy > CAL.playoffs1); if (cur) { const pr = L.sched[idx].find(p => p.includes(t.id)); if (pr) opp = ` vs <b>${esc(entName(L, pr[0] === t.id ? pr[1] : pr[0]))}</b>`; } } return `<div class="ev ${d <= doy ? 'past' : ''} ${i === nextIdx ? 'next' : ''}"><span class="tiny dim" style="min-width:76px">${dateLabel(y * YEAR + d).short}</span><span>${n}${opp}</span></div>`; }).join('')}
+      ${cal.map(([d, n], i) => { const isLeague = /journée/.test(n); let opp = ''; if (isLeague) { const sp = d < CAL.mid ? 0 : 1, idx = (sp ? CAL.split2 : CAL.split1).indexOf(d); const cur = (sp === 0 && doy <= CAL.playoffs1) || (sp === 1 && doy > CAL.playoffs1); if (cur) { const pr = L.sched[idx].find(p => p.includes(t.id)); if (pr) opp = ` vs <b>${esc(entName(L, pr[0] === t.id ? pr[1] : pr[0]))}</b>`; } } return `<div class="ev ${d <= doy ? 'past' : ''} ${i === nextIdx ? 'next' : ''}"><span class="tiny dim" style="min-width:118px">${dateLabel(y * YEAR + d).short}</span><span>${n}${opp}</span></div>`; }).join('')}
     </div></section>
   </div>
   <div class="grid two section-gap">
@@ -3214,12 +3294,12 @@ function vSponsors() {
   return `<div class="grid two"><section class="card"><h3>🤝 Sponsors <span class="sp"></span><span class="pill amber">${S.sponsors.length}/${slots}</span></h3>
       ${S.sponsors.length ? S.sponsors.map(s => `<div class="kv"><span>${s.icon} <b>${esc(s.name)}</b> <span class="tiny dim">bonus titre ${fmtMoney(s.winBonus)}</span></span><b class="c-green">${fmtMoney(s.weekly)}/sem <span class="tiny muted">(${s.weeks} sem.)</span></b></div>`).join('') : '<div class="empty">Aucun sponsor actif.</div>'}
       <h3 class="mt16">📨 Offres</h3>
-      ${S.offers.length ? S.offers.map(o => `<div class="inbox-item"><div class="row between"><b>${o.icon} ${esc(o.name)}</b><span class="tiny dim">expire dans ${o.expires - S.day} j</span></div><div class="small muted mt8">${fmtMoney(o.weekly)}/sem · ${o.weeks} semaines · prime ${fmtMoney(o.bonus)}</div>
+      ${S.offers.length ? S.offers.map(o => `<div class="inbox-item"><div class="row between"><b>${o.icon} ${esc(o.name)}</b><span class="tiny dim">expire dans ${untilDay(o.expires)}</span></div><div class="small muted mt8">${fmtMoney(o.weekly)}/sem · ${o.weeks} semaines · prime ${fmtMoney(o.bonus)}</div>
         <div class="row mt8"><button class="btn sm green" data-act="signSponsor" data-id="${o.id}" ${S.sponsors.length >= slots ? 'disabled' : ''}>✔ Signer</button><button class="btn sm" data-act="declineOffer" data-id="${o.id}">Décliner</button></div></div>`).join('') : '<div class="empty">Pas d\'offre pour l\'instant (nouvelles offres chaque semaine).</div>'}
       <p class="tiny dim">Plus de notoriété = plus d'emplacements et de meilleurs contrats.</p></section>
     <section class="card"><h3>👕 Merchandising</h3><div class="kv"><span>Niveau</span><b>${MERCH[S.merch].name}</b></div><div class="kv"><span>Ventes</span><b class="c-green">${fmtMoney(merchDaily() * 7)}/sem</b></div>
       ${nextMerch ? `<button class="btn primary mt8" data-act="merchUp" ${S.money < nextMerch.cost ? 'disabled' : ''}>⬆ ${nextMerch.name} (${fmtMoney(nextMerch.cost)})</button>` : '<span class="pill green">★ Max</span>'}
-      <h3 class="mt16">📣 Marketing</h3>${MARKETING.map(m => { const cd = S.marketingCd[m.id] - S.day, c = Math.round(m.base * Math.pow(1.7, lvl)); return `<div class="obj"><span style="font-size:20px">${m.icon}</span><div><b>${m.name}</b><div class="tiny muted">${m.desc} ≈ +${fmtNum(m.fans * Math.pow(1.75, lvl))} fans</div></div><button class="btn sm" style="margin-left:auto" data-act="marketing" data-id="${m.id}" ${cd > 0 || S.money < c ? 'disabled' : ''}>${cd > 0 ? `⏳ ${cd} j` : fmtMoney(c)}</button></div>`; }).join('')}
+      <h3 class="mt16">📣 Marketing</h3>${MARKETING.map(m => { const cd = S.marketingCd[m.id] - S.day, c = Math.round(m.base * Math.pow(1.7, lvl)); return `<div class="obj"><span style="font-size:20px">${m.icon}</span><div><b>${m.name}</b><div class="tiny muted">${m.desc} ≈ +${fmtNum(m.fans * Math.pow(1.75, lvl))} fans</div></div><button class="btn sm" style="margin-left:auto" data-act="marketing" data-id="${m.id}" ${cd > 0 || S.money < c ? 'disabled' : ''}>${cd > 0 ? `⏳ ${untilDay(S.marketingCd[m.id])}` : fmtMoney(c)}</button></div>`; }).join('')}
       <h3 class="mt16">🎮 Audience des jeux</h3>${GAME_ORDER.map(g => `<div class="statline" style="grid-template-columns:150px 1fr 44px"><span>${GAMES[g].icon} ${GAMES[g].name}</span>${bar(S.pop[g], 'g-violet', 2.2)}<b>×${S.pop[g].toFixed(2)}</b></div>`).join('')}</section></div>`;
 }
 const sectionCost = () => SECTION_COST[Math.min(S.teams.length, SECTION_COST.length - 1)];
@@ -3264,19 +3344,11 @@ function vProfile() {
 const findPlayer = id => S.players.find(p => p.id === id);
 const findTeam = id => S.teams.find(t => t.id === id);
 function refresh() { CLOUD.dirty = true; if (S) refreshSeats(); EST = estimates(); renderView(); renderHeader(); }
-function skipToNextMatch() {
-  if (S.gameOver || S.pendingPacks.length) { if (S.pendingPacks.length) { toast('Ouvre d\'abord ton pack de départ !', 'warn'); openPendingPack(); } return; }
-  if (evOpen || TQ.length) return;
-  const target = nextMatchDay(); QUIET = true;
-  let n = 0; while (S.day < target && n < YEAR && !S.gameOver) { advanceDay(); n++; }
-  QUIET = false; acc = 0; S.paused = false; EST = estimates(); renderView(); renderHeader();
-  if (TQ.length) showNextEvent();
-}
 function contractModal(p) {
   const exp = expectedSalary(p), ext = Math.round(exp * 1.05), wait = 14 - (S.day - (p.renego || -99));
   const m = openModal(`<h2>📝 Contrat de ${p.flag} ${esc(p.pseudo)}</h2>
     <div class="kv"><span>Salaire actuel</span><b>${fmtMoney(p.salary)}/sem</b></div><div class="kv"><span>Valeur sur le marché</span><b>${fmtMoney(exp)}/sem</b></div><div class="kv"><span>Fin de contrat</span><b>${contractTxt(p)}</b></div><div class="kv"><span>Moral</span><b>${Math.round(p.morale)}</b></div>
-    ${wait > 0 ? `<div class="warnbox small mt8">⏳ Prochaine discussion possible dans ${wait} jour(s).</div>` : `
+    ${wait > 0 ? `<div class="warnbox small mt8">⏳ Prochaine discussion possible dans ${gameDur(wait)}.</div>` : `
     <h3 class="mt12" style="font-size:12px">Prolonger (au salaire demandé : ${fmtMoney(ext)}/sem)</h3><div class="row wrap">${[1, 2, 3].map(y => `<button class="btn sm green" data-ext="${y}">+${y} saison${y > 1 ? 's' : ''} → fin ${FIRST_YEAR + Math.max(p.contractEnd, yearIdx()) + y}</button>`).join('')}</div>
     <h3 class="mt12" style="font-size:12px">Augmenter le salaire (booste le moral)</h3><div class="row wrap">${[1.1, 1.25].map(f => `<button class="btn sm" data-raise="${f}">+${Math.round((f - 1) * 100)} % → ${fmtMoney(Math.round(p.salary * f))}</button>`).join('')}</div>`}
     <div class="acts"><button class="btn" data-close>Fermer</button></div>`);
@@ -3292,8 +3364,6 @@ const ACT = {
   tab(d) { UI.tab = d.v; window.scrollTo({ top: 0 }); renderView(); },
   sub(d) { UI.sub[d.k] = d.v; renderView(); },
   goto(d, el, e) { if (e) e.preventDefault(); UI.tab = d.tab; if (d.sub) UI.sub[d.tab] = d.sub; if (d.g) { UI.mk.game = d.g; UI.sub.recruit = 'market'; } if (d.team) UI.shopTeam = d.team; window.scrollTo({ top: 0 }); renderView(); },
-  speed(d) { const v = +d.v; if (S.gameOver) return; if (S.pendingPacks.length && v) { openPendingPack(); return; } if (v === 0) S.paused = !S.paused; else { S.speed = v; S.paused = false; } renderHeader(); if (UI.tab === 'home') renderView(); },
-  skip() { skipToNextMatch(); },
   logout() { confirmModal('⎋ Se déconnecter ?', 'Ta partie est sauvegardée dans le cloud avant la déconnexion.', 'Se déconnecter', logout); },
   changePass() {
     const m = openModal(`<h2>🔑 Changer de mot de passe</h2><div class="field"><label>Nouveau mot de passe (6 caractères min.)</label><input class="input" type="password" id="cp-pass" autocomplete="new-password"></div><div class="err" id="cp-err"></div><div class="acts"><button class="btn" data-close>Annuler</button><button class="btn primary" id="cp-ok">Enregistrer</button></div>`);
@@ -3306,7 +3376,7 @@ const ACT = {
   setLive(d) { S.settings.live = d.v; renderView(); },
   setFaces(d) { S.settings.faces = d.v; FACE_CACHE.clear(); renderAll(); },
   focus(d) { const t = findTeam(d.team); if (!t) return; t.focus = d.v; if (d.v === 'auto') t.autoNow = autoFocusFor(t); toast(`${FOCUS[d.v].icon} ${t.name} : ${FOCUS[d.v].name}`, 'info', FOCUS[d.v].icon); refresh(); },
-  rest(d) { const p = findPlayer(d.id); if (!p) return; p.restDays = Math.max(p.restDays, 3); toast(`🛌 ${p.pseudo} prend 3 jours de repos.`, 'info'); refresh(); },
+  rest(d) { const p = findPlayer(d.id); if (!p) return; p.restDays = Math.max(p.restDays, 3); toast(`🛌 ${p.pseudo} se repose pendant 3 jours de jeu (≈ 10 h).`, 'info'); refresh(); },
   contract(d) { const p = findPlayer(d.id); if (p) contractModal(p); },
   release(d) {
     const p = findPlayer(d.id); if (!p) return; const cost = p.salary * 4;
@@ -3383,9 +3453,6 @@ function initGlobalEvents() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') { const ms = $$('.modal-bg'), top = ms[ms.length - 1]; if (top && top._close) top._close(); return; }
     if (!S || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || modalOpen()) return;
-    if (e.code === 'Space') { e.preventDefault(); ACT.speed({ v: '0' }); }
-    else if (['1', '2', '3'].includes(e.key)) ACT.speed({ v: e.key });
-    else if (e.key === 'n' || e.key === 'N') skipToNextMatch();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden && S && CLOUD.dirty) cloudSave(true); });
   window.addEventListener('beforeunload', e => { if (S && CLOUD.user && (CLOUD.dirty || CLOUD.saving)) { cloudSave(true); e.preventDefault(); e.returnValue = ''; } });
@@ -3397,13 +3464,8 @@ function tick() {
   const now = performance.now(), dt = Math.min(1000, now - lastTs); lastTs = now;
   if (!S) return;
   S.playtimeMs += dt;
-  const blocked = S.paused || S.gameOver || evOpen || TQ.length > 0 || S.pendingPacks.length > 0 || CLOUD.lock || CLOUD.conflict || CLOUD.expired;
-  if (!blocked) {
-    acc += dt * S.speed; let n = 0;
-    while (acc >= DAY_MS && n < 3) { acc -= DAY_MS; advanceDay(); n++; if (TQ.length || S.gameOver) { acc = 0; break; } }
-    if (n) { CLOUD.dirty = true; EST = estimates(); requestRender(); }
-  }
-  if (TQ.length && !evOpen) showNextEvent();
+  syncClock();   // le temps suit l'horloge réelle : impossible d'accélérer ou de sauter un match
+  if (TQ.length && !evOpen && !ABSENT) showNextEvent();
   // Sauvegarde cloud continue (au plus toutes les 5 s) ; en cas de coupure, nouvel essai toutes les 5 s
   if (CLOUD.user && !CLOUD.saving && (CLOUD.dirty || CLOUD.lock) && Date.now() - CLOUD.lastTry >= 5000) cloudSave(CLOUD.lock);
   renderHeader();
