@@ -339,6 +339,13 @@ h2 .pface{display:inline-block;vertical-align:middle;margin-right:6px}
 .prop{border:1px solid var(--line);border-radius:14px;padding:12px;background:#0b1022;display:flex;flex-direction:column;min-width:0}
 .prop.cur{border-color:var(--green);box-shadow:0 0 18px rgba(16,185,129,.18)}
 @media (max-width:900px){.props{grid-template-columns:1fr}.pickrow{grid-template-columns:70px minmax(0,1fr)}.pickrow>.price,.pickrow>.row{grid-column:2}}
+.iart.photo{position:relative;aspect-ratio:3/2;background:#f3f4f6;border-radius:9px;overflow:hidden}
+.iart.photo img{width:100%;height:100%;object-fit:contain;display:block;background:#fff}
+.iart.photo .fb{display:none}.iart.photo.nophoto{background:transparent}.iart.photo.nophoto img,.iart.photo.nophoto .ph-tag{display:none}.iart.photo.nophoto .fb{display:block}
+.ph-tag{position:absolute;left:4px;bottom:4px;font-size:8.5px;font-weight:700;padding:1px 5px;border-radius:5px;background:rgba(15,23,42,.75);color:#e2e8f0}
+.pface.photo{position:relative;box-shadow:0 0 0 2px var(--jr),0 0 0 3px rgba(0,0,0,.4)}
+.pface.photo img{width:100%;height:100%;object-fit:cover;display:block}
+.pface.photo .fb{display:none}.pface.photo.nophoto img{display:none}.pface.photo.nophoto .fb{display:block;width:100%;height:100%}
 #netlock{position:fixed;inset:0;z-index:400;background:rgba(3,5,12,.88);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px}
 #auth-msg{margin-bottom:12px}
 @media (max-width:640px){.sticky{position:static}.toast{font-size:12px;padding:8px 10px}#toasts .toast:nth-child(n+3){display:none}.nextmatch{grid-template-columns:1fr;text-align:center}.flip{width:136px;height:206px}}
@@ -762,7 +769,13 @@ function faceOf(person, jersey) {
   if (!svg) { svg = faceSVG(genLook(person.id, person.g, person.nat), jersey); FACE_CACHE.set(key, svg); if (FACE_CACHE.size > 1500) FACE_CACHE.clear(); }
   return svg;
 }
-const faceBox = (person, size, jersey) => `<div class="pface" style="width:${size}px;height:${size}px">${faceOf(person, jersey)}</div>`;
+/* Portrait photo d'une personne fictive (même photo à chaque fois pour une personne donnée), sinon illustration */
+function portraitUrl(person) { const i = hashStr(String(person.id) + 'ph') % 100; return `https://randomuser.me/api/portraits/${person.g === 'f' ? 'women' : 'men'}/${i}.jpg`; }
+function faceBox(person, size, jersey) {
+  const usePhoto = !S || !S.settings || S.settings.faces !== 'art';
+  if (!usePhoto) return `<div class="pface" style="width:${size}px;height:${size}px">${faceOf(person, jersey)}</div>`;
+  return `<div class="pface photo" style="width:${size}px;height:${size}px;--jr:${jersey || '#475569'}"><img src="${portraitUrl(person)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nophoto')"><span class="fb">${faceOf(person, jersey)}</span></div>`;
+}
 
 /* ============================== IDENTITÉS RÉALISTES ============================== */
 const NAMES = {
@@ -994,7 +1007,506 @@ function itemArt(it) {
   ART_CACHE.set(it.id, svg);
   return svg;
 }
-const artBox = (it, w) => `<div class="iart"${w ? ` style="width:${w}px;flex:none"` : ''}>${itemArt(it)}</div>`;
+/* Vraie photo (Wikimedia Commons, licence libre) si disponible, sinon illustration ; repli automatique si l'image ne charge pas */
+function artBox(it, w) {
+  const ph = photoOf(it), st = w ? ` style="width:${w}px;flex:none"` : '';
+  if (!ph) return `<div class="iart"${st}>${itemArt(it)}</div>`;
+  return `<div class="iart photo"${st} title="${esc(itemLabel(it))} — photo : ${esc(ph.by || 'Wikimedia Commons')} (${esc(ph.lic || 'licence libre')})${ph.exact ? '' : ' · modèle illustratif'}"><img src="${esc(ph.u)}" alt="${esc(itemLabel(it))}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('nophoto')"><span class="fb">${itemArt(it)}</span>${ph.exact ? '' : '<span class="ph-tag">photo d\'illustration</span>'}</div>`;
+}
+
+/* ============================== PHOTOS RÉELLES (Wikimedia Commons, licences libres) ============================== */
+// Générées par commons/build_photos.py. Chaque photo est créditée dans Profil → Crédits photos.
+const PHOTOS = {
+"cpu_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a6/INTEL_SKYLAKE_CPU_CORE_i5_Skylake.jpg/500px-INTEL_SKYLAKE_CPU_CORE_i5_Skylake.jpg",
+"file": "File:INTEL SKYLAKE CPU CORE i5 Skylake.jpg",
+"by": "YunHo LEE",
+"lic": "CC0",
+"exact": true
+},
+"cpu_r5_5600": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/AMD_Ryzen_5_7600_top_IMGP6773_smial_wp.jpg/500px-AMD_Ryzen_5_7600_top_IMGP6773_smial_wp.jpg",
+"file": "File:AMD Ryzen 5 7600 top IMGP6773 smial wp.jpg",
+"by": "Smial (talk)",
+"lic": "FAL",
+"exact": false
+},
+"cpu_i5_13400f": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/14-%D1%8B%D0%B9_%D0%BF%D1%80%D0%BE%D0%B2%D0%B0%D0%BB_Intel_%D0%97%D0%B0%D1%87%D0%B5%D0%BC_%D0%BF%D0%BE%D1%8F%D0%B2%D0%B8%D0%BB%D0%B8%D1%81%D1%8C_14900K%2C_14700K_%D0%B8_14600K-00.16.50.016_%28%D0%9C%D0%BE%D0%B9_%D0%9A%D0%BE%D0%BC%D0%BF%D1%8C%D1%8E%D1%82%D0%B5%D1%80%29.png/500px-14-%D1%8B%D0%B9_%D0%BF%D1%80%D0%BE%D0%B2%D0%B0%D0%BB_Intel_%D0%97%D0%B0%D1%87%D0%B5%D0%BC_%D0%BF%D0%BE%D1%8F%D0%B2%D0%B8%D0%BB%D0%B8%D1%81%D1%8C_14900K%2C_14700K_%D0%B8_14600K-00.16.50.016_%28%D0%9C%D0%BE%D0%B9_%D0%9A%D0%BE%D0%BC%D0%BF%D1%8C%D1%8E%D1%82%D0%B5%D1%80%29.png",
+"file": "File:14-ый провал Intel Зачем появились 14900K, 14700K и 14600K-00.16.50.016 (Мой Компьютер).png",
+"by": "Мой Компьютер",
+"lic": "CC BY 3.0",
+"exact": false
+},
+"cpu_r5_7600x": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3d/AMD_Ryzen_5_7600_top_IMGP6773_smial_wp.jpg/500px-AMD_Ryzen_5_7600_top_IMGP6773_smial_wp.jpg",
+"file": "File:AMD Ryzen 5 7600 top IMGP6773 smial wp.jpg",
+"by": "Smial (talk)",
+"lic": "FAL",
+"exact": false
+},
+"cpu_i5_14600k": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/14-%D1%8B%D0%B9_%D0%BF%D1%80%D0%BE%D0%B2%D0%B0%D0%BB_Intel_%D0%97%D0%B0%D1%87%D0%B5%D0%BC_%D0%BF%D0%BE%D1%8F%D0%B2%D0%B8%D0%BB%D0%B8%D1%81%D1%8C_14900K%2C_14700K_%D0%B8_14600K-00.16.50.016_%28%D0%9C%D0%BE%D0%B9_%D0%9A%D0%BE%D0%BC%D0%BF%D1%8C%D1%8E%D1%82%D0%B5%D1%80%29.png/500px-14-%D1%8B%D0%B9_%D0%BF%D1%80%D0%BE%D0%B2%D0%B0%D0%BB_Intel_%D0%97%D0%B0%D1%87%D0%B5%D0%BC_%D0%BF%D0%BE%D1%8F%D0%B2%D0%B8%D0%BB%D0%B8%D1%81%D1%8C_14900K%2C_14700K_%D0%B8_14600K-00.16.50.016_%28%D0%9C%D0%BE%D0%B9_%D0%9A%D0%BE%D0%BC%D0%BF%D1%8C%D1%8E%D1%82%D0%B5%D1%80%29.png",
+"file": "File:14-ый провал Intel Зачем появились 14900K, 14700K и 14600K-00.16.50.016 (Мой Компьютер).png",
+"by": "Мой Компьютер",
+"lic": "CC BY 3.0",
+"exact": false
+},
+"cpu_r7_7800x3d": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/AMD%405nmCCD%286nmIOD%29%40Zen4%40Raphael%40Ryzen_7_7800X3D%40100-000000910_BS_2312PGY_9LW3390030138_DSCx01.jpg/500px-AMD%405nmCCD%286nmIOD%29%40Zen4%40Raphael%40Ryzen_7_7800X3D%40100-000000910_BS_2312PGY_9LW3390030138_DSCx01.jpg",
+"file": "File:AMD@5nmCCD(6nmIOD)@Zen4@Raphael@Ryzen 7 7800X3D@100-000000910 BS 2312PGY 9LW3390030138 DSCx01.jpg",
+"by": "FritzchensFritz",
+"lic": "CC0",
+"exact": true
+},
+"cpu_u9_285k": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/INTEL_CORE_ULTRA_7_265K_-_DOVRESTI_COMPRARLO%C2%BF_%F0%9F%91%80_%281920p_25fps_VP9_LQ-128kbit_AAC%29-00.01.50.800.png/500px-INTEL_CORE_ULTRA_7_265K_-_DOVRESTI_COMPRARLO%C2%BF_%F0%9F%91%80_%281920p_25fps_VP9_LQ-128kbit_AAC%29-00.01.50.800.png",
+"file": "File:INTEL CORE ULTRA 7 265K - DOVRESTI COMPRARLO¿ 👀 (1920p 25fps VP9 LQ-128kbit AAC)-00.01.50.800.png",
+"by": "MoreThanTech",
+"lic": "CC BY 3.0",
+"exact": false
+},
+"cpu_r7_9800x3d": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/25/AMD_Ryzen_9_9950X.jpg/500px-AMD_Ryzen_9_9950X.jpg",
+"file": "File:AMD Ryzen 9 9950X.jpg",
+"by": "4300streetcar",
+"lic": "CC BY 4.0",
+"exact": false
+},
+"gpu_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/ASUS_Dual_GeForce_GTX_1060_3GB_OC_Edition_-_front_view.jpg/500px-ASUS_Dual_GeForce_GTX_1060_3GB_OC_Edition_-_front_view.jpg",
+"file": "File:ASUS Dual GeForce GTX 1060 3GB OC Edition - front view.jpg",
+"by": "ITEagle Europe - Sebastiaan Broekhoven",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"gpu_rx6600": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/Asus_AMD_RX_6600_XT_GPU._With_dual_fan._%2852000339764%29.jpg/500px-Asus_AMD_RX_6600_XT_GPU._With_dual_fan._%2852000339764%29.jpg",
+"file": "File:Asus AMD RX 6600 XT GPU. With dual fan. (52000339764).jpg",
+"by": "Chi Ho Chan from Hong Kong",
+"lic": "CC BY 2.0",
+"exact": false
+},
+"gpu_4060": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/RTX_4070_Ti_SUPER_im_Vergleich_mit_anderen_RTX_40er-Karten_%28%E6%9E%81%E5%AE%A2%E6%B9%BEGeekerwan%29_005.png/500px-RTX_4070_Ti_SUPER_im_Vergleich_mit_anderen_RTX_40er-Karten_%28%E6%9E%81%E5%AE%A2%E6%B9%BEGeekerwan%29_005.png",
+"file": "File:RTX 4070 Ti SUPER im Vergleich mit anderen RTX 40er-Karten (极客湾Geekerwan) 005.png",
+"by": "极客湾Geekerwan",
+"lic": "CC BY 3.0",
+"exact": false
+},
+"gpu_5060ti": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Nvidia_GeForce_RTX_5060_Ti_16GB%2C_PNY_Overclocked_Dual_Fan%2C_front.jpg/500px-Nvidia_GeForce_RTX_5060_Ti_16GB%2C_PNY_Overclocked_Dual_Fan%2C_front.jpg",
+"file": "File:Nvidia GeForce RTX 5060 Ti 16GB, PNY Overclocked Dual Fan, front.jpg",
+"by": "FreeMediaKid!",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"gpu_9070xt": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/79/Sapphire_Pulse_Radeon_RX_9070_XT_-_L%C3%BCfter_2.jpg/500px-Sapphire_Pulse_Radeon_RX_9070_XT_-_L%C3%BCfter_2.jpg",
+"file": "File:Sapphire Pulse Radeon RX 9070 XT - Lüfter 2.jpg",
+"by": "Chaddy",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"gpu_5070ti": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/03/PNY_RTX_5070_Ti_at_Computex_2025.jpg/500px-PNY_RTX_5070_Ti_at_Computex_2025.jpg",
+"file": "File:PNY RTX 5070 Ti at Computex 2025.jpg",
+"by": "4300streetcar",
+"lic": "CC BY 4.0",
+"exact": true
+},
+"gpu_5080": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/RTX_5080_FE%E9%A6%96%E5%8F%91%E8%AF%84%E6%B5%8B%EF%BC%9A%E8%B5%9B%E5%8D%9A%E5%B7%A5%E8%89%BA%E5%93%81_%282160p_60fps_VP9-128kbit_AAC%29-00.02.11.124.png/500px-RTX_5080_FE%E9%A6%96%E5%8F%91%E8%AF%84%E6%B5%8B%EF%BC%9A%E8%B5%9B%E5%8D%9A%E5%B7%A5%E8%89%BA%E5%93%81_%282160p_60fps_VP9-128kbit_AAC%29-00.02.11.124.png",
+"file": "File:RTX 5080 FE首发评测：赛博工艺品 (2160p 60fps VP9-128kbit AAC)-00.02.11.124.png",
+"by": "极客湾Geekerwan",
+"lic": "CC BY 3.0",
+"exact": true
+},
+"gpu_5090": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/Palit_GeForce_RTX_5090_Gamerock_20250530_HOF4166_RAW-Export.png/500px-Palit_GeForce_RTX_5090_Gamerock_20250530_HOF4166_RAW-Export.png",
+"file": "File:Palit GeForce RTX 5090 Gamerock 20250530 HOF4166 RAW-Export.png",
+"by": "PantheraLeo1359531",
+"lic": "CC BY 4.0",
+"exact": true
+},
+"ram_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Transcend_DDR3_Memory_Modules.jpg/500px-Transcend_DDR3_Memory_Modules.jpg",
+"file": "File:Transcend DDR3 Memory Modules.jpg",
+"by": "Jiahwang",
+"lic": "CC BY-SA 3.0",
+"exact": true
+},
+"ram_fury16": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/HyperX_Fury_4gb_DDR3.jpg/500px-HyperX_Fury_4gb_DDR3.jpg",
+"file": "File:HyperX Fury 4gb DDR3.jpg",
+"by": "Mr Yukio",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"ram_veng32": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/2023_Pami%C4%99ci_Corsair_Vengeance_RGB.jpg/500px-2023_Pami%C4%99ci_Corsair_Vengeance_RGB.jpg",
+"file": "File:2023 Pamięci Corsair Vengeance RGB.jpg",
+"by": "Jacek Halicki",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"ram_tz5_32": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Tridentz_red_RAM.JPG/500px-Tridentz_red_RAM.JPG",
+"file": "File:Tridentz red RAM.JPG",
+"by": "Geni",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"ram_tz5neo64": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/Tridentz_red_RAM.JPG/500px-Tridentz_red_RAM.JPG",
+"file": "File:Tridentz red RAM.JPG",
+"by": "Geni",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"ssd_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/3.5_inch_hard_disk_drive%2C_side_view.jpg/500px-3.5_inch_hard_disk_drive%2C_side_view.jpg",
+"file": "File:3.5 inch hard disk drive, side view.jpg",
+"by": "Gunnar Wolf",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"ssd_p3": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/256GB_2230_NVME_SSD_%2B_256GB_NGFF_SSD.jpg/500px-256GB_2230_NVME_SSD_%2B_256GB_NGFF_SSD.jpg",
+"file": "File:256GB 2230 NVME SSD + 256GB NGFF SSD.jpg",
+"by": "User5515",
+"lic": "CC0",
+"exact": false
+},
+"ssd_990evo": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/SSD_Samsung_990_EVO_Plus_2TB%2C_Model_MZ-V9S2T0-2800.jpg/500px-SSD_Samsung_990_EVO_Plus_2TB%2C_Model_MZ-V9S2T0-2800.jpg",
+"file": "File:SSD Samsung 990 EVO Plus 2TB, Model MZ-V9S2T0-2800.jpg",
+"by": "Raimond Spekking",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"ssd_sn850x": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/c/c0/256GB_2230_NVME_SSD_1.jpg",
+"file": "File:256GB 2230 NVME SSD 1.jpg",
+"by": "User5515",
+"lic": "CC0",
+"exact": false
+},
+"ssd_990pro": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8d/Samsung_MZ-V9P4T0_%28Samsung_990_PRO_4TB%29_20250226_002.png/500px-Samsung_MZ-V9P4T0_%28Samsung_990_PRO_4TB%29_20250226_002.png",
+"file": "File:Samsung MZ-V9P4T0 (Samsung 990 PRO 4TB) 20250226 002.png",
+"by": "PantheraLeo1359531",
+"lic": "CC BY 4.0",
+"exact": true
+},
+"case_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Computer_case_-_Full_Tower.jpg/500px-Computer_case_-_Full_Tower.jpg",
+"file": "File:Computer case - Full Tower.jpg",
+"by": "Dmitry Makeev",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"case_basic": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/73/ATX_Computer_cases.jpg/500px-ATX_Computer_cases.jpg",
+"file": "File:ATX Computer cases.jpg",
+"by": "Dmitry Makeev",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"case_pop": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/fb/Fractal_Design_Focus_G.jpg/500px-Fractal_Design_Focus_G.jpg",
+"file": "File:Fractal Design Focus G.jpg",
+"by": "Tiia Monto",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"case_h6": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/NZXT_H500i_case_empty_10-13-2018.jpg/500px-NZXT_H500i_case_empty_10-13-2018.jpg",
+"file": "File:NZXT H500i case empty 10-13-2018.jpg",
+"by": "Saucy",
+"lic": "CC BY 4.0",
+"exact": false
+},
+"case_o11": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Lian_Li_O11_Dynamic_Evo_XL_%28der8auer_edition%29_HOF1974-HDR_RAW-Export_000210_CENS.png/500px-Lian_Li_O11_Dynamic_Evo_XL_%28der8auer_edition%29_HOF1974-HDR_RAW-Export_000210_CENS.png",
+"file": "File:Lian Li O11 Dynamic Evo XL (der8auer edition) HOF1974-HDR RAW-Export 000210 CENS.png",
+"by": "PantheraLeo1359531",
+"lic": "CC BY 4.0",
+"exact": true
+},
+"con_ps4": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/PS4-Console-wDS4.jpg/500px-PS4-Console-wDS4.jpg",
+"file": "File:PS4-Console-wDS4.jpg",
+"by": "Evan-Amos",
+"lic": "Public domain",
+"exact": true
+},
+"con_seriess": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Xbox_Series_S_with_controller.jpg/500px-Xbox_Series_S_with_controller.jpg",
+"file": "File:Xbox Series S with controller.jpg",
+"by": "AsmodeanUnderscore",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"con_ps5": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/4/4b/Playstation_5_mod%C3%A8le_slim_%28%C3%A9dition_standard_avec_lecteur_de_disque_amovible.png",
+"file": "File:Playstation 5 modèle slim (édition standard avec lecteur de disque amovible.png",
+"by": "Back to our history",
+"lic": "CC0",
+"exact": true
+},
+"con_seriesx": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/Xbox_Series_X_2.jpg/500px-Xbox_Series_X_2.jpg",
+"file": "File:Xbox Series X 2.jpg",
+"by": "Der. Bellemer",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"con_ps5pro": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/82/PlayStation_5_Pro_no_disc_drive.jpg/500px-PlayStation_5_Pro_no_disc_drive.jpg",
+"file": "File:PlayStation 5 Pro no disc drive.jpg",
+"by": "BeatEmUps",
+"lic": "CC BY 3.0",
+"exact": true
+},
+"mon_aoc": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/AOC_27B2H_LCD_MONITOR.jpg/500px-AOC_27B2H_LCD_MONITOR.jpg",
+"file": "File:AOC 27B2H LCD MONITOR.jpg",
+"by": "Dinkun Chen",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"mon_xl2546x": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Benq_Gaming_Curve_Monitor_Gamescom_2019_%2848605730601%29.jpg/500px-Benq_Gaming_Curve_Monitor_Gamescom_2019_%2848605730601%29.jpg",
+"file": "File:Benq Gaming Curve Monitor Gamescom 2019 (48605730601).jpg",
+"by": "dronepicr",
+"lic": "CC BY 2.0",
+"exact": false
+},
+"mon_pg248qp": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/ASUS_ROG_Strix_XG32VQR_monitor.jpg/500px-ASUS_ROG_Strix_XG32VQR_monitor.jpg",
+"file": "File:ASUS ROG Strix XG32VQR monitor.jpg",
+"by": "Evan0512",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"mouse_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Acer_USB_Wired_Optical_Scroll_Mouse.jpg/500px-Acer_USB_Wired_Optical_Scroll_Mouse.jpg",
+"file": "File:Acer USB Wired Optical Scroll Mouse.jpg",
+"by": "SardorjonovnaF",
+"lic": "CC0",
+"exact": true
+},
+"mouse_g203": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/G203.jpg/500px-G203.jpg",
+"file": "File:G203.jpg",
+"by": "CasaG20",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"mouse_da3": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Razer_DeathAdder_Elite-front_oblique-ar_16to10-fs_PNr%C2%B00465.jpg/500px-Razer_DeathAdder_Elite-front_oblique-ar_16to10-fs_PNr%C2%B00465.jpg",
+"file": "File:Razer DeathAdder Elite-front oblique-ar 16to10-fs PNr°0465.jpg",
+"by": "D-Kuru",
+"lic": "CC BY-SA 3.0 at",
+"exact": false
+},
+"mouse_gpx2": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/28/Logitech_G500_20100311.jpg/500px-Logitech_G500_20100311.jpg",
+"file": "File:Logitech G500 20100311.jpg",
+"by": "Domain wall",
+"lic": "CC BY-SA 3.0",
+"exact": false
+},
+"mouse_viper3": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Razer_DeathAdder_Elite-front_oblique-ar_16to10-fs_PNr%C2%B00465.jpg/500px-Razer_DeathAdder_Elite-front_oblique-ar_16to10-fs_PNr%C2%B00465.jpg",
+"file": "File:Razer DeathAdder Elite-front oblique-ar 16to10-fs PNr°0465.jpg",
+"by": "D-Kuru",
+"lic": "CC BY-SA 3.0 at",
+"exact": false
+},
+"kb_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2e/Dell-SK-8115-keyboard_%2852512065638%29.jpg/500px-Dell-SK-8115-keyboard_%2852512065638%29.jpg",
+"file": "File:Dell-SK-8115-keyboard (52512065638).jpg",
+"by": "Maarten Tromp from Netherlands",
+"lic": "CC0",
+"exact": true
+},
+"kb_gpro": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Logitech_G_PRO_TKL_gaming_keyboard_-_English_%28United_States%29_layout.jpg/500px-Logitech_G_PRO_TKL_gaming_keyboard_-_English_%28United_States%29_layout.jpg",
+"file": "File:Logitech G PRO TKL gaming keyboard - English (United States) layout.jpg",
+"by": "AzureSaturn",
+"lic": "CC0",
+"exact": true
+},
+"kb_apex": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/SteelSeries_Apex_5.jpg/500px-SteelSeries_Apex_5.jpg",
+"file": "File:SteelSeries Apex 5.jpg",
+"by": "Gregory Karastergios",
+"lic": "CC0",
+"exact": false
+},
+"kb_huntsman": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e2/Razer_Ornata_Chroma_keyboard-top_PNr%C2%B00463.jpg/500px-Razer_Ornata_Chroma_keyboard-top_PNr%C2%B00463.jpg",
+"file": "File:Razer Ornata Chroma keyboard-top PNr°0463.jpg",
+"by": "D-Kuru",
+"lic": "CC BY-SA 3.0 at",
+"exact": false
+},
+"pad_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/48/Techsolo_TG-30_Gamepad_%28Linux-compatible%2C_USB%29_%286054309938%29.jpg/500px-Techsolo_TG-30_Gamepad_%28Linux-compatible%2C_USB%29_%286054309938%29.jpg",
+"file": "File:Techsolo TG-30 Gamepad (Linux-compatible, USB) (6054309938).jpg",
+"by": "I G",
+"lic": "CC BY 2.0",
+"exact": true
+},
+"pad_dualsense": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Playstation_DualSense_Controller.png/500px-Playstation_DualSense_Controller.png",
+"file": "File:Playstation DualSense Controller.png",
+"by": "Alex Cochrane",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"pad_elite": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Xbox_One_Elite_Wireless_Controller_Series_2_%28Model_1797%29.jpg/500px-Xbox_One_Elite_Wireless_Controller_Series_2_%28Model_1797%29.jpg",
+"file": "File:Xbox One Elite Wireless Controller Series 2 (Model 1797).jpg",
+"by": "mliu92",
+"lic": "CC BY-SA 2.0",
+"exact": true
+},
+"pad_edge": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ac/DualSense_Edge_Controller.jpg/500px-DualSense_Edge_Controller.jpg",
+"file": "File:DualSense Edge Controller.jpg",
+"by": "Sonson2",
+"lic": "CC0",
+"exact": true
+},
+"pad_scuf": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/SCUF_Envision_Pro.jpg/500px-SCUF_Envision_Pro.jpg",
+"file": "File:SCUF Envision Pro.jpg",
+"by": "TaurusEmerald",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"pad_victrix": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8c/N30_Arcade_Stick_%2843882102622%29.jpg/500px-N30_Arcade_Stick_%2843882102622%29.jpg",
+"file": "File:N30 Arcade Stick (43882102622).jpg",
+"by": "unmatched value",
+"lic": "CC BY 2.0",
+"exact": false
+},
+"hs_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Earphones_BW_2011-12-10_15-49-08.JPG/500px-Earphones_BW_2011-12-10_15-49-08.JPG",
+"file": "File:Earphones BW 2011-12-10 15-49-08.JPG",
+"by": "Berthold Werner",
+"lic": "CC BY-SA 3.0",
+"exact": true
+},
+"hs_stinger": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/RGB_gaming_headset_on_desk_with_ambient_lighting.jpg/500px-RGB_gaming_headset_on_desk_with_ambient_lighting.jpg",
+"file": "File:RGB gaming headset on desk with ambient lighting.jpg",
+"by": "SankalpSasnur",
+"lic": "CC0",
+"exact": false
+},
+"hs_bs2": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/RGB_gaming_headset_on_desk_with_ambient_lighting.jpg/500px-RGB_gaming_headset_on_desk_with_ambient_lighting.jpg",
+"file": "File:RGB gaming headset on desk with ambient lighting.jpg",
+"by": "SankalpSasnur",
+"lic": "CC0",
+"exact": false
+},
+"hs_gprox2": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Logitech_G35_side_view.jpg/500px-Logitech_G35_side_view.jpg",
+"file": "File:Logitech G35 side view.jpg",
+"by": "Simon A. Eugster",
+"lic": "CC BY-SA 3.0",
+"exact": false
+},
+"desk_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Tveten_skole_Porsgrunn_Norway_Gammel_liten_skolepult_Pult_Skolebenk_Tre_Benk_Stol_Skrivepult_Old_small_wooden_school_room_bench_writing_desk_2020-01-20_DSC02000.jpg/500px-Tveten_skole_Porsgrunn_Norway_Gammel_liten_skolepult_Pult_Skolebenk_Tre_Benk_Stol_Skrivepult_Old_small_wooden_school_room_bench_writing_desk_2020-01-20_DSC02000.jpg",
+"file": "File:Tveten skole Porsgrunn Norway Gammel liten skolepult Pult Skolebenk Tre Benk Stol Skrivepult Old small wooden school room bench writing desk 2020-01-20 DSC02000.jpg",
+"by": "Wolfmann",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"desk_e7": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/f/f4/Standing_desk.jpg/500px-Standing_desk.jpg",
+"file": "File:Standing desk.jpg",
+"by": "Wikideas1",
+"lic": "CC0",
+"exact": false
+},
+"desk_magnus": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/Dual_monitor_setup_in_a_gaming_room_with_keyboard_and_mouse_in_focus.jpg/500px-Dual_monitor_setup_in_a_gaming_room_with_keyboard_and_mouse_in_focus.jpg",
+"file": "File:Dual monitor setup in a gaming room with keyboard and mouse in focus.jpg",
+"by": "Shixart1985",
+"lic": "CC BY 2.0",
+"exact": false
+},
+"chair_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Kitchen_chair_made_by_L%C3%BCbke._Germany.jpeg/500px-Kitchen_chair_made_by_L%C3%BCbke._Germany.jpeg",
+"file": "File:Kitchen chair made by Lübke. Germany.jpeg",
+"by": "Ditigibt",
+"lic": "Public domain",
+"exact": true
+},
+"chair_markus": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/46/Ikea_MARKUS_Swivel_Chair_%2819548745588%29.jpg/500px-Ikea_MARKUS_Swivel_Chair_%2819548745588%29.jpg",
+"file": "File:Ikea MARKUS Swivel Chair (19548745588).jpg",
+"by": "Mack Male from Edmonton, AB, Canada",
+"lic": "CC BY-SA 2.0",
+"exact": true
+},
+"chair_hero": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Gaming_chair.jpg/500px-Gaming_chair.jpg",
+"file": "File:Gaming chair.jpg",
+"by": "Ndurliat",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"chair_titan": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/db/Gaming_chair_1.jpg/500px-Gaming_chair_1.jpg",
+"file": "File:Gaming chair 1.jpg",
+"by": "Marchuk17",
+"lic": "CC BY-SA 4.0",
+"exact": false
+},
+"chair_embody": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/53/Aeron_Chair_by_Herman_Miller_%289446986497%29.jpg/500px-Aeron_Chair_by_Herman_Miller_%289446986497%29.jpg",
+"file": "File:Aeron Chair by Herman Miller (9446986497).jpg",
+"by": "Cubicle Sherpa",
+"lic": "CC BY 2.0",
+"exact": false
+},
+"lamp_old": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/Lamp_with_lit_incandescent_light_bulb_and_black_background.jpg/500px-Lamp_with_lit_incandescent_light_bulb_and_black_background.jpg",
+"file": "File:Lamp with lit incandescent light bulb and black background.jpg",
+"by": "Basile Morin",
+"lic": "CC BY-SA 4.0",
+"exact": true
+},
+"lamp_tertial": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/IKEA_A0401_desk_lamp.JPG/500px-IKEA_A0401_desk_lamp.JPG",
+"file": "File:IKEA A0401 desk lamp.JPG",
+"by": "Nemo bis",
+"lic": "CC BY-SA 3.0",
+"exact": false
+},
+"lamp_hue": {
+"u": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/84/Philips_Hue_hub_and_2_bulbs.jpg/500px-Philips_Hue_hub_and_2_bulbs.jpg",
+"file": "File:Philips Hue hub and 2 bulbs.jpg",
+"by": "Sho Hashimoto",
+"lic": "CC BY 2.0",
+"exact": false
+}
+};
+const photoOf = it => PHOTOS[it.id] || null;
+function photoCredits() {
+  const used = Object.entries(PHOTOS);
+  return `<p class="tiny muted">Photos de produits : <b>Wikimedia Commons</b>, sous licences libres (auteurs ci-dessous). Les photos marquées « photo d'illustration » montrent un produit de la même gamme ou du même type quand aucune photo libre du modèle exact n'existe. Portraits : <b>randomuser.me</b> (photos sélectionnées dans la section autorisée de UI Faces) — personnes fictives dans le jeu, aucun vrai joueur.</p>
+  <table class="table mt8"><thead><tr><th>Produit</th><th>Photo</th><th>Auteur</th><th>Licence</th></tr></thead><tbody>${used.map(([id, p]) => `<tr><td class="tiny">${esc(itemLabel(ITEM[id]))}${p.exact ? '' : ' <span class="dim">(illustration)</span>'}</td><td class="tiny"><a class="c-cyan" href="https://commons.wikimedia.org/wiki/${encodeURIComponent(p.file.replace(/ /g, '_'))}" target="_blank" rel="noopener">${esc(p.file.replace(/^File:/, ''))}</a></td><td class="tiny">${esc(p.by)}</td><td class="tiny">${esc(p.lic)}</td></tr>`).join('')}</tbody></table>`;
+}
 
 /* ============================== IMMOBILIER : ANNONCES & AMÉNAGEMENTS ============================== */
 // Plusieurs biens par palier, chacun avec ses forces et ses faiblesses. LOCALS[] sert de catégorie.
@@ -2736,12 +3248,14 @@ function vProfile() {
     <p class="tiny dim">Ta partie est enregistrée uniquement sur ton compte, en continu (quelques secondes après chaque changement). Reconnecte-toi sur n'importe quel appareil pour la retrouver. Sans connexion Internet, le jeu se met en pause.</p>
     <h3 class="mt16">⚙️ Options</h3>
     <div class="field"><label>Affichage des matchs</label><div class="row wrap">${[['all', 'Tous en direct'], ['big', 'Playoffs & international seulement'], ['none', 'Résumés uniquement']].map(([v, n]) => `<button class="btn sm ${S.settings.live === v ? 'on' : ''}" data-act="setLive" data-v="${v}">${n}</button>`).join('')}</div></div>
+    <div class="field"><label>Visages des joueurs et du staff</label><div class="row wrap">${[['photo', '📷 Portraits photo'], ['art', '🎨 Illustrations']].map(([v, n]) => `<button class="btn sm ${(S.settings.faces || 'photo') === v ? 'on' : ''}" data-act="setFaces" data-v="${v}">${n}</button>`).join('')}</div></div>
     <div class="row"><button class="btn sm" data-act="toggleGuide">${S.settings.guide ? 'Masquer' : 'Afficher'} le guide « Premiers pas »</button></div>
     <h3 class="mt16">⚠️ Zone dangereuse</h3><button class="btn danger" data-act="resetSave">🔄 Recommencer le club à zéro</button></section>
   <section class="card"><h3>📤 Copie de secours</h3><p class="small muted">Optionnel : télécharge une copie de ta partie (fichier ou code), par exemple avant de recommencer.</p><div class="row wrap"><button class="btn" data-act="exportFile">⬇️ Fichier .json</button><button class="btn" data-act="exportCopy">📋 Copier le code</button></div>
     <h3 class="mt16">📥 Restaurer une copie</h3><p class="small muted">Remplace la progression de ton compte dans le cloud.</p><label class="btn">📂 Choisir un fichier<input type="file" id="imp-file" accept=".json,application/json,text/plain" class="hidden"></label>
     <textarea class="input mt8" id="imp-text" placeholder="…ou colle un code de sauvegarde ici"></textarea><button class="btn primary mt8" data-act="importText">📥 Restaurer le code</button>
-    <h3 class="mt16">⌨️ Raccourcis</h3><div class="tiny muted"><b>Espace</b> pause · <b>1/2/3</b> vitesse · <b>N</b> prochain match · <b>Échap</b> fermer</div></section></div>`;
+    <h3 class="mt16">⌨️ Raccourcis</h3><div class="tiny muted"><b>Espace</b> pause · <b>1/2/3</b> vitesse · <b>N</b> prochain match · <b>Échap</b> fermer</div></section></div>
+  <section class="card section-gap"><h3>📸 Crédits photos</h3>${photoCredits()}</section>`;
 }
 
 /* ============================== ACTIONS ============================== */
@@ -2788,6 +3302,7 @@ const ACT = {
   hideGuide() { S.settings.guide = false; renderView(); },
   toggleGuide() { S.settings.guide = !S.settings.guide; renderView(); },
   setLive(d) { S.settings.live = d.v; renderView(); },
+  setFaces(d) { S.settings.faces = d.v; FACE_CACHE.clear(); renderAll(); },
   focus(d) { const t = findTeam(d.team); if (!t) return; t.focus = d.v; if (d.v === 'auto') t.autoNow = autoFocusFor(t); toast(`${FOCUS[d.v].icon} ${t.name} : ${FOCUS[d.v].name}`, 'info', FOCUS[d.v].icon); refresh(); },
   rest(d) { const p = findPlayer(d.id); if (!p) return; p.restDays = Math.max(p.restDays, 3); toast(`🛌 ${p.pseudo} prend 3 jours de repos.`, 'info'); refresh(); },
   contract(d) { const p = findPlayer(d.id); if (p) contractModal(p); },
