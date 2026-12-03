@@ -507,16 +507,17 @@ function fmtNum(n) { const a = Math.abs(n); if (a >= 1e6) return (n / 1e6).toFix
 function hexA(hex, a) { const n = parseInt(hex.replace('#', ''), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 
 /* ============================ TEMPS & CALENDRIER ============================ */
-const WEEK = 7, YEAR = 168;   // une saison compétitive = 24 semaines (calendrier compressé)
+const WEEK = 7, YEAR = 56;    // 1 jour de jeu = 1 vrai jour ; une saison = 8 semaines (calendrier resserré)
 const FIRST_YEAR = 2027;
 const CAL = {
-  split1: [20, 27, 34, 41, 48, 55, 62], playoffs1: 69, mid: 83,
-  split2: [97, 104, 111, 118, 125, 132, 139], playoffs2: 146, renew: 150, worlds: 160
+  // Un match officiel tous les 2 jours pendant les splits, à 20:00
+  split1: [7, 9, 11, 13, 15, 17, 19], playoffs1: 21, mid: 24,
+  split2: [28, 30, 32, 34, 36, 38, 40], playoffs2: 42, renew: 44, worlds: 48
 };
 function phaseOf(doy) {
-  if (doy < 18) return { id: 'pre', name: 'Pré-saison · mercato ouvert' };
+  if (doy < CAL.split1[0]) return { id: 'pre', name: 'Pré-saison · mercato ouvert' };
   if (doy <= CAL.playoffs1) return { id: 's1', name: 'Split de printemps' };
-  if (doy <= 90) return { id: 'mid', name: 'Pause internationale (mid-season)' };
+  if (doy < CAL.split2[0]) return { id: 'mid', name: 'Pause internationale (mid-season)' };
   if (doy <= CAL.playoffs2) return { id: 's2', name: 'Split d\'été' };
   if (doy <= CAL.worlds) return { id: 'w', name: 'Saison des championnats du monde' };
   return { id: 'off', name: 'Intersaison · fin des contrats' };
@@ -1576,9 +1577,9 @@ const OUT_LABELS = { salaries: 'Salaires joueurs', staff: 'Salaires staff', rent
 
 function newGame(o) {
   return {
-    v: 3, user: o.user, clubName: o.clubName, clubTag: o.clubTag, color: o.color, startGame: o.game,
+    v: 4, user: o.user, clubName: o.clubName, clubTag: o.clubTag, color: o.color, startGame: o.game,
     created: Date.now(), lastSaved: Date.now(), playtimeMs: 0,
-    day: 0, epoch: 0, gameOver: false,
+    day: 0, part: MOMENTS.length, epoch: 0, gameOver: false,
     money: 15000, fans: 60, prestige: 0, debtDays: 0,
     local: 0, leisure: { coffee: 0, console: 0, gym: 0, chef: 0, psy: 0, nap: 0 },
     infra: { net: 0, power: 0, clim: 0 }, merch: 0, marketingCd: { post: 0, video: 0, event: 0 },
@@ -1593,12 +1594,12 @@ function newGame(o) {
   };
 }
 function initNewClub(game) {
-  S.epoch = alignedEpoch(localNow()); S.day = Math.max(0, clockDay());   // le calendrier démarre aujourd'hui, matchs à 20:00
+  S.epoch = alignedEpoch(localNow()); S.day = 0; S.part = 1;   // le calendrier démarre aujourd'hui (jour 1 de la pré-saison)
   openSection(game, true);
   for (const g of GAME_ORDER) refillMarket(g, true);
   refreshStaff(); genSponsorOffers(2);
   addLog(`Bienvenue ! ${S.clubName} est fondé pour la saison ${FIRST_YEAR}. Pour l'instant, l'équipe joue 100 % en ligne, chacun depuis chez soi.`, 'info');
-  inboxAdd({ type: 'info', title: '📬 Mot du fondateur', text: `Ouvre ton <b>pack de départ</b> pour découvrir tes premiers joueurs, laisse l'entraînement en mode <b>🤖 Auto</b>, puis prépare-toi : ton premier match de ${GAMES[game].tiers[0]} a lieu <b>${whenLabel(dayStart(CAL.split1[0]))}</b>. Les matchs officiels se jouent le soir à 20:00 (1 semaine de compétition = 1 vrai jour). Ensuite, renforce l'équipe via les <b>enchères du mercato</b>.` });
+  inboxAdd({ type: 'info', title: '📬 Mot du fondateur', text: `Ouvre ton <b>pack de départ</b> pour découvrir tes premiers joueurs, laisse l'entraînement en mode <b>🤖 Auto</b>, puis prépare-toi : ton premier match de ${GAMES[game].tiers[0]} a lieu <b>${whenLabel(matchAt(CAL.split1[0]))}</b>. Le temps est réel : 1 jour de jeu = 1 vrai jour, scrims à 14:00 et 17:00, matchs officiels à 20:00 (un tous les 2 jours pendant les splits). Ensuite, renforce l'équipe via les <b>enchères du mercato</b>.` });
 }
 function openSection(game, free) {
   const t = { id: uid(), game, name: `${S.clubTag} ${GAMES[game].short}`, tier: 0, focus: 'auto', autoNow: 'train', coach: null, cohesion: 25, midQ: false, worldsQ: false, w: 0, l: 0, scrims: [], created: S.day };
@@ -1612,7 +1613,7 @@ function normalize(s) {
   const deep = (b, o) => { for (const k in b) { if (o[k] === undefined) o[k] = b[k]; else if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && o[k] && typeof o[k] === 'object') deep(b[k], o[k]); } return o; };
   deep(base, s);
   if ((s.v || 2) < 3) migrateV3(s);
-  if (!s.epoch) s.epoch = alignedEpoch(localNow() - s.day * DAY_REAL);   // ancienne partie : on cale le calendrier sur l'horloge réelle
+  if ((s.v || 3) < 4) migrateV4(s);
   delete s.speed; delete s.paused;
   if (!PROP[s.prop] || (s.prop === 'online' && s.local > 0)) s.prop = PROPS.find(p => p.cat === (s.local || 0)).id;
   s.amen = s.amen || {};
@@ -1643,36 +1644,70 @@ function migrateV3(s) {
   s.v = 3;
 }
 
+/* Mise à jour v4 : 1 jour de jeu = 1 vrai jour, saison resserrée (168 → 56 jours). On transpose la date sur le nouveau calendrier. */
+const OLD_CAL_PTS = [[0, 0], [20, 7], [27, 9], [34, 11], [41, 13], [48, 15], [55, 17], [62, 19], [69, 21], [83, 24], [97, 28], [104, 30], [111, 32], [118, 34], [125, 36], [132, 38], [139, 40], [146, 42], [150, 44], [160, 48], [168, 56]];
+function mapOldDay(d) {
+  if (d == null || !isFinite(d)) return d;
+  const y = Math.floor(d / 168), o = ((d % 168) + 168) % 168;
+  for (let i = 1; i < OLD_CAL_PTS.length; i++) { const [a, na] = OLD_CAL_PTS[i - 1], [b, nb] = OLD_CAL_PTS[i]; if (o < b) return y * 56 + Math.floor(na + (o - a) / (b - a) * (nb - na)); }
+  return y * 56 + 55;
+}
+function migrateV4(s) {
+  const od = s.day || 0, nd = mapOldDay(od), rel = x => x == null ? x : nd + clamp(x - od, 0, 14);
+  s.day = nd;
+  for (const l of s.log || []) { l.day = mapOldDay(l.day); delete l.t; }
+  for (const m of s.inbox || []) { m.day = mapOldDay(m.day); if (m.expires != null) m.expires = rel(m.expires); }
+  for (const r of s.results || []) r.day = mapOldDay(r.day);
+  for (const o of s.offers || []) o.expires = rel(o.expires);
+  for (const b of s.bids || []) { b.start = mapOldDay(b.start); b.deadline = b.status === 'open' ? rel(b.deadline) : mapOldDay(b.deadline); }
+  for (const k in s.marketingCd || {}) s.marketingCd[k] = rel(s.marketingCd[k]);
+  for (const k in s.objectives || {}) s.objectives[k] = mapOldDay(s.objectives[k]);
+  for (const t of s.teams || []) { t.created = mapOldDay(t.created); for (const x of t.scrims || []) x.day = mapOldDay(x.day); }
+  for (const p of s.players || []) { if (p.renego != null) p.renego = mapOldDay(p.renego); }
+  s.flags = { outage: -1, netDown: -1 };
+  // calendrier calé sur l'horloge : aujourd'hui = jour courant ; les rendez-vous déjà passés de la journée sont considérés comme faits
+  const lt = localNow(); s.epoch = alignedEpoch(lt) - nd * REAL_DAY;
+  const h = (lt - alignedEpoch(lt)) / 36e5; s.part = MOMENTS.filter(m => m[0] <= h).length;
+  s.v = 4;
+}
+
 /* ============================== DATES ============================== */
 const yearIdx = (d = S.day) => Math.floor(d / YEAR);
 const doyOf = (d = S.day) => d % YEAR;
 function dateLabel(d) {
   const y = FIRST_YEAR + yearIdx(d), doy = doyOf(d), w = Math.floor(doy / WEEK) + 1, dd = doy % WEEK + 1;
-  return { y, w, d: dd, short: S && S.epoch ? stampLabel(dayStart(d)) : `${y} S${w}`, long: `Saison ${y} · Semaine ${w}/24` };
+  return { y, w, d: dd, short: S && S.epoch ? dateOf(dayStart(d)) : `${y} S${w}`, long: `Saison ${y} · Semaine ${w}/${YEAR / WEEK}` };
 }
 
 /* ============================== TEMPS RÉEL ==============================
-   Le jeu suit l'horloge réelle : 1 semaine de compétition = 1 vrai jour (1 jour de jeu ≈ 3 h 26 min).
-   Les journées de match (7e jour de chaque semaine) commencent chaque soir à 20:00, heure locale du joueur.
+   1 jour de jeu = 1 vrai jour (heure locale du joueur). Chaque journée a ses rendez-vous :
+   00:00 nouvelle journée (mercato, finances) · 14:00 entraînement + scrim 1 · 17:00 scrim 2 · 20:00 match officiel.
+   Une saison dure 8 semaines : un match officiel tous les 2 jours pendant les splits.
    Le monde continue d'avancer hors connexion : tout est rattrapé (et résumé) à la reconnexion. */
-const REAL_DAY = 864e5, DAY_REAL = REAL_DAY / WEEK, MATCH_HOUR = 20;
-const BANKRUPT_DAYS = 49;            // 7 semaines de jeu dans le rouge = 7 vrais jours
-const MAX_OFFLINE_DAYS = 14 * WEEK;  // au-delà de 14 jours d'absence, le club est mis en sommeil
-const EPOCH_OFF = REAL_DAY * 6 / WEEK - MATCH_HOUR * 36e5;          // le jour 7 de la semaine démarre à 20:00
+const REAL_DAY = 864e5, MATCH_HOUR = 20;
+const MOMENTS = [[0, 'Nouvelle journée'], [14, 'Entraînement & scrim 1'], [17, 'Scrim 2'], [MATCH_HOUR, 'Match officiel']];
+const BANKRUPT_DAYS = 28;            // 4 semaines dans le rouge
+const MAX_OFFLINE_DAYS = 14;         // au-delà de 14 jours d'absence, le club est mis en sommeil
+let CUR_H = null;                    // heure du rendez-vous en cours de simulation (pour horodater le journal)
 const localNow = (t = Date.now()) => t - new Date(t).getTimezoneOffset() * 6e4;   // « heure murale » locale en ms
-const alignedEpoch = lt => Math.floor((lt + EPOCH_OFF) / REAL_DAY) * REAL_DAY - EPOCH_OFF;
-const clockDay = () => Math.floor((localNow() - S.epoch) / DAY_REAL);
-const dayStart = d => S.epoch + d * DAY_REAL;
+const alignedEpoch = lt => Math.floor(lt / REAL_DAY) * REAL_DAY;                // minuit local
+const dayStart = d => S.epoch + d * REAL_DAY;
+const matchAt = d => dayStart(d) + MATCH_HOUR * 36e5;
 const msUntilDay = d => dayStart(d) - localNow();
+const nowStamp = () => S && S.epoch ? (CUR_H != null ? dayStart(S.day) + CUR_H * 36e5 : localNow()) : 0;
+function clockPos() { const x = localNow() - S.epoch, d = Math.floor(x / REAL_DAY), h = (x - d * REAL_DAY) / 36e5; return { d, p: MOMENTS.filter(m => m[0] <= h).length }; }
+function behind() { const c = clockPos(); return (c.d - S.day) * MOMENTS.length + c.p - S.part; }
+const matchPending = () => S.part < MOMENTS.length;   // le match de 20:00 du jour n'a pas encore eu lieu
 const pad2 = n => String(n).padStart(2, '0');
 const WDAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
 const hmOf = lt => { const x = new Date(lt); return `${pad2(x.getUTCHours())}:${pad2(x.getUTCMinutes())}`; };
-function stampLabel(lt) { const x = new Date(lt); return `${WDAYS[x.getUTCDay()]} ${pad2(x.getUTCDate())}/${pad2(x.getUTCMonth() + 1)} ${hmOf(lt)}`; }
+const dateOf = lt => { const x = new Date(lt); return `${WDAYS[x.getUTCDay()]} ${pad2(x.getUTCDate())}/${pad2(x.getUTCMonth() + 1)}`; };
+const stampLabel = lt => `${dateOf(lt)} ${hmOf(lt)}`;
 function whenLabel(lt) {   // « ce soir à 20:00 », « demain à 20:00 », « sam. 05/12 à 20:00 »
   const dd = Math.floor(lt / REAL_DAY) - Math.floor(localNow() / REAL_DAY), x = new Date(lt);
   if (dd <= 0) return `${x.getUTCHours() >= 18 ? 'ce soir' : 'aujourd\'hui'} à ${hmOf(lt)}`;
   if (dd === 1) return `demain à ${hmOf(lt)}`;
-  return `${WDAYS[x.getUTCDay()]} ${pad2(x.getUTCDate())}/${pad2(x.getUTCMonth() + 1)} à ${hmOf(lt)}`;
+  return `${dateOf(lt)} à ${hmOf(lt)}`;
 }
 function durTxt(ms) {
   const m = Math.max(1, Math.round(ms / 6e4)); if (m < 60) return `${m} min`;
@@ -1680,10 +1715,11 @@ function durTxt(ms) {
   if (h < 72) return `${Math.floor(h / 24)} j ${h % 24} h`;
   const j = Math.round(h / 24); return `${j} jours`;
 }
-const gameDur = n => durTxt(n * DAY_REAL);       // durée réelle de n jours de jeu
-const untilDay = d => durTxt(msUntilDay(d));      // temps réel restant avant le début du jour de jeu d
-function addLog(text, type = 'info') { S.log.unshift({ day: S.day, text, type }); if (S.log.length > 90) S.log.length = 90; }
-function inboxAdd(m) { m.id = uid(); m.day = S.day; S.inbox.unshift(m); if (S.inbox.length > 30) S.inbox.length = 30; }
+const gameDur = n => n === 1 ? '1 jour' : `${n} jours`;
+const untilDay = d => durTxt(msUntilDay(d));      // temps réel restant avant minuit du jour d
+const untilMatch = d => durTxt(matchAt(d) - localNow());
+function addLog(text, type = 'info') { S.log.unshift({ day: S.day, t: nowStamp(), text, type }); if (S.log.length > 90) S.log.length = 90; }
+function inboxAdd(m) { m.id = uid(); m.day = S.day; m.t = nowStamp(); S.inbox.unshift(m); if (S.inbox.length > 30) S.inbox.length = 30; }
 function notify(text, type = 'info', icon) { addLog(text, type); if (ABSENT) { if (typeof absNote === 'function') absNote(text, type); return; } if (!QUIET || type === 'gold' || type === 'danger') toast(text, type, icon); }
 
 /* ============================== JOUEURS ============================== */
@@ -1837,7 +1873,7 @@ function placeBid(p, offer) {
   if (!b) {
     if (S.bids.filter(x => x.status === 'open').length >= 5) { toast('Maximum 5 négociations en même temps.', 'warn'); return null; }
     const rivals = []; for (let i = 0; i < rivalCount(p); i++) rivals.push(genRival(p));
-    b = { id: uid(), pid: p.id, game: p.game, status: 'open', start: S.day, deadline: S.day + 3, rivals };
+    b = { id: uid(), pid: p.id, game: p.game, status: 'open', start: S.day, deadline: S.day + 2, rivals };
     S.bids.push(b); S.stats.bids++;
   }
   Object.assign(b, offer);
@@ -1935,7 +1971,7 @@ function leagueName(t) { return GAMES[t.game].tiers[t.tier]; }
 function entName(L, id) { if (id === L.teamId) { const t = S.teams.find(x => x.id === id); return t ? t.name : '?'; } const a = L.ai.find(x => x.id === id); return a ? a.name : '?'; }
 function entPower(L, id) { if (id === L.teamId) { const t = S.teams.find(x => x.id === id); const tp = t && teamPower(t); return tp && tp.ok ? tp.total : 0; } return L.ai.find(x => x.id === id).power; }
 function ranking(L) { return Object.keys(L.table).sort((a, b) => { const x = L.table[a], y = L.table[b]; return (y.w - x.w) || ((y.mw - y.ml) - (x.mw - x.ml)) || (y.mw - x.mw); }); }
-function nextMatchDay(after = S.day) {
+function nextMatchDay(after = S.day - (matchPending() ? 1 : 0)) {
   for (let d = after + 1; d < after + YEAR + 1; d++) {
     const doy = doyOf(d);
     if (CAL.split1.includes(doy) || CAL.split2.includes(doy) || doy === CAL.playoffs1 || doy === CAL.playoffs2) return d;
@@ -1946,7 +1982,8 @@ function nextMatchDay(after = S.day) {
 }
 function nextOpponent(t) {
   const L = S.leagues[t.game], doy = doyOf(); let idx = -1, split = 0;
-  let i = CAL.split1.findIndex(d => d > doy); if (i >= 0) { idx = i; split = 1; } else { i = CAL.split2.findIndex(d => d > doy); if (i >= 0) { idx = i; split = 2; } }
+  const ahead = d => d > doy || (d === doy && matchPending());
+  let i = CAL.split1.findIndex(ahead); if (i >= 0) { idx = i; split = 1; } else { i = CAL.split2.findIndex(ahead); if (i >= 0) { idx = i; split = 2; } }
   if (idx < 0 || !L) return null;
   const pair = L.sched[idx].find(p => p.includes(t.id)); if (!pair) return null;
   const oid = pair[0] === t.id ? pair[1] : pair[0];
@@ -1955,23 +1992,58 @@ function nextOpponent(t) {
 }
 
 /* ============================== BOUCLE QUOTIDIENNE ============================== */
-function advanceDay() {
+/* Un « rendez-vous » de la journée à la fois (voir MOMENTS) ; S.part = nombre de rendez-vous déjà joués ce jour-là. */
+function stepMoment() {
+  if (S.part >= MOMENTS.length) { CUR_H = 0; dayOpen(); S.part = 1; }
+  else { const i = S.part; CUR_H = MOMENTS[i][0]; if (i === 1) { randomEvents(); dailyUpdate(); scrimBlock('14:00', true); } else if (i === 2) scrimBlock('17:00'); else matchSession(); S.part++; }
+  CUR_H = null;
+}
+function advanceDay() { do stepMoment(); while (S.part < MOMENTS.length && !S.gameOver); }   // une journée complète (tests, simulations)
+function dayOpen() {   // 00:00
   S.day++;
   const doy = doyOf();
-  randomEvents();
-  dailyUpdate();
   processBids();
+  if (doy === CAL.renew) renewalNotices();
+  if (S.day % WEEK === 0) weeklyUpdate();
+  if (doy === 0) newSeason();
+  checkObjectives();
+  bankruptcyCheck();
+}
+function matchSession() {   // 20:00
+  const doy = doyOf();
   let k = CAL.split1.indexOf(doy); if (k >= 0) leagueDay(k, 1);
   k = CAL.split2.indexOf(doy); if (k >= 0) leagueDay(k, 2);
   if (doy === CAL.playoffs1) playoffsDay(1);
   if (doy === CAL.playoffs2) playoffsDay(2);
   if (doy === CAL.mid) intlDay('mid');
   if (doy === CAL.worlds) intlDay('worlds');
-  if (doy === CAL.renew) renewalNotices();
-  if (S.day % WEEK === 0) weeklyUpdate();
-  if (doy === 0) newSeason();
   checkObjectives();
-  bankruptcyCheck();
+}
+function matchDayFor(t, doy = doyOf()) {
+  return CAL.split1.includes(doy) || CAL.split2.includes(doy) || doy === CAL.playoffs1 || doy === CAL.playoffs2 || (doy === CAL.mid && t.midQ) || (doy === CAL.worlds && t.worldsQ);
+}
+/* Bloc de scrims (14:00 / 17:00) : les équipes à l'entraînement ou en scrims affrontent une autre équipe en BO1.
+   Les jours de match officiel, pas de 2e bloc (échauffement seulement). */
+function scrimBlock(at, onlyTrain) {
+  if (S.flags.netDown === S.day) return;
+  const am = amenFx();
+  for (const t of S.teams) {
+    const f = curFocus(t);
+    if (onlyTrain ? f !== 'train' : (f !== 'train' && f !== 'scrim')) continue;
+    if (!onlyTrain && matchDayFor(t)) continue;
+    const tp = teamPower(t); if (!tp.ok) continue;
+    const opp = tp.total * rnd(.85, 1.18), r = playSeries(tp.total, opp, 1, t.game);
+    t.scrims.unshift({ win: r.win, harder: opp > tp.total, opp: aiName(t.tier), score: r.maps[0].score, day: S.day, at }); t.scrims.length = Math.min(12, t.scrims.length);
+    r.win ? S.stats.scrimsW++ : S.stats.scrimsL++;
+    t.cohesion = clamp(t.cohesion + .35 * (.6 + tp.onsite * .9) * (1 + am.coh * tp.onsite), 0, 100);
+    for (const s of tp.slots) {
+      const p = s.p; if (!p || p.restDays > 0) continue;
+      const rS = clamp((p.potential - p.strat) / 12, 0, 1), ageM = p.age <= 19 ? 1.4 : p.age <= 22 ? 1.1 : p.age <= 25 ? .8 : p.age <= 28 ? .5 : .3;
+      p.strat = clamp(p.strat + (r.win ? .045 : .035) * ageM * rS * (t.coach ? 1 + t.coach.lvl * .08 : 1), 5, 99);
+      p.fatigue = clamp(p.fatigue + 2.2 * (p.trait === 'zen' ? .85 : 1), 0, 100);
+      p.morale = clamp(p.morale + (r.win ? .6 : -.5), 0, 100);
+    }
+  }
 }
 function autoFocusFor(t) {
   const slots = lineupOf(t).filter(s => s.p), fat = avg(slots.map(s => s.p.fatigue));
@@ -1995,8 +2067,8 @@ function dailyUpdate() {
     let scrim = null;
     if (focusT === 'scrim' && !netDown && tp.ok) {
       const opp = tp.total * rnd(.85, 1.18), r = playSeries(tp.total, opp, 1, t.game);
-      scrim = { win: r.win, harder: opp > tp.total, opp: aiName(t.tier), score: r.maps[0].score, day: S.day };
-      t.scrims.unshift(scrim); t.scrims.length = Math.min(10, t.scrims.length); r.win ? S.stats.scrimsW++ : S.stats.scrimsL++;
+      scrim = { win: r.win, harder: opp > tp.total, opp: aiName(t.tier), score: r.maps[0].score, day: S.day, at: '14:00' };
+      t.scrims.unshift(scrim); t.scrims.length = Math.min(12, t.scrims.length); r.win ? S.stats.scrimsW++ : S.stats.scrimsL++;
     }
     // Cohésion : bien plus rapide quand l'équipe est réunie au local
     const onsiteShare = tp.ok ? tp.onsite : 0, leader = tp.ok && tp.slots.some(s => s.p.trait === 'leader');
@@ -2250,7 +2322,7 @@ const EVENTS = [
     notify(`💸 Offre de rachat reçue pour ${p.pseudo} !`, 'info', '📨'); } }
 ];
 function randomEvents() {
-  if (!chance(.07)) return;
+  if (!chance(.12)) return;
   const pool = EVENTS.filter(e => e.cond()); if (!pool.length) return;
   let r = Math.random() * sum(pool.map(e => e.w));
   for (const e of pool) { r -= e.w; if (r <= 0) { e.run(); return; } }
@@ -2274,7 +2346,7 @@ function resolveInbox(id, accept, expired, years) {
 function renewalNotices() {
   for (const p of anyPlayer().filter(p => p.contractEnd <= yearIdx())) {
     const ask = Math.round(expectedSalary(p) * rnd(1, 1.15) * (p.morale < 40 ? 1.2 : 1));
-    inboxAdd({ type: 'renew', pid: p.id, ask, expires: S.day + 16, title: `📝 Fin de contrat : ${p.pseudo}`, text: `Le contrat de ${p.pseudo} (${p.role}, OVR ${Math.round(ovrOf(p))}) se termine à la fin de la saison. Il demande <b>${fmtMoney(ask)}/sem</b> pour prolonger (actuellement ${fmtMoney(p.salary)}).` });
+    inboxAdd({ type: 'renew', pid: p.id, ask, expires: S.day + 10, title: `📝 Fin de contrat : ${p.pseudo}`, text: `Le contrat de ${p.pseudo} (${p.role}, OVR ${Math.round(ovrOf(p))}) se termine à la fin de la saison. Il demande <b>${fmtMoney(ask)}/sem</b> pour prolonger (actuellement ${fmtMoney(p.salary)}).` });
   }
   if (anyPlayer().some(p => p.contractEnd <= yearIdx())) notify('📝 Des contrats arrivent à échéance : décide des prolongations dans l\'Accueil.', 'warn', '📝');
 }
@@ -2326,8 +2398,8 @@ function bankruptcyCheck() {
     S.debtDays++;
     if (S.debtDays === 1) notify(`🚨 Trésorerie négative ! Tu as ${gameDur(BANKRUPT_DAYS)} pour redresser la barre avant la faillite.`, 'danger', '🚨');
     else if (S.debtDays % WEEK === 0 && S.debtDays < BANKRUPT_DAYS) notify(`🚨 Toujours dans le rouge. Faillite dans ${gameDur(BANKRUPT_DAYS - S.debtDays)} !`, 'danger', '🚨');
-    // Hors connexion, on ne fait jamais faillite : il reste au moins 1 vrai jour pour réagir au retour.
-    if (S.debtDays >= BANKRUPT_DAYS) { if (ABSENT) S.debtDays = BANKRUPT_DAYS - WEEK; else { S.gameOver = true; if (typeof showGameOver === 'function') showGameOver(); } }
+    // Hors connexion, on ne fait jamais faillite : il reste au moins 3 jours pour réagir au retour.
+    if (S.debtDays >= BANKRUPT_DAYS) { if (ABSENT) S.debtDays = BANKRUPT_DAYS - 3; else { S.gameOver = true; if (typeof showGameOver === 'function') showGameOver(); } }
   } else if (S.debtDays > 0) { S.debtDays = 0; addLog('✅ Trésorerie de nouveau positive.', 'success'); }
 }
 
@@ -2471,8 +2543,9 @@ async function afterLogin(user) {
   const { data, error } = await CLOUD.sb.from('saves').select('data,revision').eq('user_id', user.id).maybeSingle();
   if (error) return showAuth('offline', frErr(error), 'err');
   CLOUD.hasRow = !!data; CLOUD.rev = data ? data.revision : 0;
-  if (!data || !data.data || ![2, 3].includes(data.data.v) || !Array.isArray(data.data.teams)) return showAuth('club', data ? 'Ta sauvegarde cloud n\'est pas lisible par cette version : fonde un nouveau club.' : '');
-  S = normalize(data.data); S.user = USER; CLOUD.dirty = false; CLOUD.lastOk = Date.now();
+  if (!data || !data.data || ![2, 3, 4].includes(data.data.v) || !Array.isArray(data.data.teams)) return showAuth('club', data ? 'Ta sauvegarde cloud n\'est pas lisible par cette version : fonde un nouveau club.' : '');
+  const v0 = data.data.v;
+  S = normalize(data.data); S.user = USER; CLOUD.dirty = v0 !== S.v; CLOUD.lastOk = Date.now();   // partie migrée : on la renvoie tout de suite au cloud
   startGame();
 }
 async function writeFullSave() {
@@ -2501,7 +2574,7 @@ async function doCreateClub() {
 async function migrateLocal(id) {
   const o = oldLocalSaves().find(x => x.id === id); if (!o) return;
   try {
-    const data = JSON.parse(o.raw); if (!data || ![2, 3].includes(data.v)) throw new Error('Sauvegarde locale illisible.');
+    const data = JSON.parse(o.raw); if (!data || ![2, 3, 4].includes(data.v)) throw new Error('Sauvegarde locale illisible.');
     S = normalize(data); S.user = USER;
     await writeFullSave();
     try {
@@ -2563,14 +2636,14 @@ function initAuthEvents() {
 /* ============================== DÉMARRAGE ============================== */
 let loopTimer = null, lastTs = 0, EST = null, dispMoney = 0, evOpen = false;
 /* Rattrapage du temps écoulé hors connexion (le monde continue sans toi) */
-const ABS = { day0: 0, money0: 0, fans0: 0, troph0: 0, w0: 0, l0: 0, events: [], notes: [], slept: 0 };
+const ABS = { day0: 0, m0: 0, sc0: 0, money0: 0, fans0: 0, troph0: 0, w0: 0, l0: 0, events: [], notes: [], slept: 0 };
 function absNote(text, type) { if (['gold', 'danger', 'success', 'warn'].includes(type)) { ABS.notes.push({ text, type }); if (ABS.notes.length > 40) ABS.notes.shift(); } }
 function absEvent(ev) { ABS.events.push(ev); if (ABS.events.length > 60) ABS.events.shift(); }
 function beginAbsence() {
-  Object.assign(ABS, { day0: S.day, money0: S.money, fans0: S.fans, troph0: S.trophies.length, w0: S.stats.won, l0: S.stats.lost, events: [], notes: [], slept: 0 });
+  Object.assign(ABS, { day0: S.day, m0: S.day * MOMENTS.length + S.part, sc0: S.stats.scrimsW + S.stats.scrimsL, money0: S.money, fans0: S.fans, troph0: S.trophies.length, w0: S.stats.won, l0: S.stats.lost, events: [], notes: [], slept: 0 });
   // Au-delà de 14 jours d'absence, le club est « mis en sommeil » : on ne simule que les 14 derniers jours.
-  const gap = clockDay() - S.day;
-  if (gap > MAX_OFFLINE_DAYS) { const k = Math.ceil((gap - MAX_OFFLINE_DAYS) / WEEK) * WEEK; S.epoch += k * DAY_REAL; ABS.slept = k; }
+  const gap = clockPos().d - S.day;
+  if (gap > MAX_OFFLINE_DAYS) { const k = gap - MAX_OFFLINE_DAYS; S.epoch += k * REAL_DAY; ABS.slept = k; }
   ABSENT = true; QUIET = true; TQ.length = 0;
   const ov = $('#catchup'); if (ov) ov.classList.remove('hidden');
 }
@@ -2579,11 +2652,12 @@ function endAbsence() {
   const ov = $('#catchup'); if (ov) ov.classList.add('hidden');
   const days = S.day - ABS.day0, dm = S.money - ABS.money0, df = S.fans - ABS.fans0, w = S.stats.won - ABS.w0, l = S.stats.lost - ABS.l0, tr = S.trophies.slice(ABS.troph0);
   dispMoney = S.money; EST = estimates(); CLOUD.dirty = true; renderAll();
-  if (days < 1) return;
+  const steps = S.day * MOMENTS.length + S.part - ABS.m0, sc = S.stats.scrimsW + S.stats.scrimsL - ABS.sc0;
+  if (steps < 1) return;
   const evs = ABS.events.slice(-14).reverse(), notes = ABS.notes.slice(-12).reverse();
   const pending = S.inbox.filter(m => !m.done && ['raise', 'transfer', 'renew'].includes(m.type)).length;
   openModal(`<h2>🌙 Pendant ton absence…</h2>
-    <p class="muted">Le club a continué de tourner pendant <b>${gameDur(days)}</b> (${days >= WEEK ? `${Math.round(days / WEEK)} semaine(s) de compétition` : `${days} jour(s) de jeu`}). Ton staff a géré l'entraînement en ton absence.</p>
+    <p class="muted">Le club a continué de tourner ${days ? `pendant <b>${gameDur(days)}</b>` : 'depuis ta dernière visite'} : ${sc} scrim(s), ${w + l} match(s) officiel(s). Ton staff a géré l'entraînement en ton absence.</p>
     ${ABS.slept ? `<div class="infobox small">💤 Absence de plus de 14 jours : le club a été mis en sommeil le reste du temps.</div>` : ''}
     <div class="grid three mt8" style="gap:8px">
       <div class="card kpi" style="--glow:rgba(16,185,129,.2)"><div class="k-lab">💰 Trésorerie</div><div class="k-val ${dm >= 0 ? 'c-green' : 'c-red'}">${fmtSigned(dm)}</div><div class="k-sub">maintenant ${fmtMoney(S.money)}</div></div>
@@ -2600,12 +2674,12 @@ function endAbsence() {
 function syncClock() {
   if (S.gameOver || CLOUD.lock || CLOUD.conflict || CLOUD.expired) return;
   if (!ABSENT && (evOpen || TQ.length)) return;
-  let target = clockDay(); if (target <= S.day) return;
-  if (!ABSENT && target - S.day > 2) { beginAbsence(); target = clockDay(); }
-  const lim = ABSENT ? 30 : 1; let n = 0;
-  while (S.day < target && n < lim && !S.gameOver) { advanceDay(); n++; if (!ABSENT && TQ.length) break; }
+  if (behind() <= 0) return;
+  if (!ABSENT && behind() >= 3) beginAbsence();   // plusieurs rendez-vous manqués : rattrapage + résumé
+  const lim = ABSENT ? 80 : 1; let n = 0;
+  while (behind() > 0 && n < lim && !S.gameOver) { stepMoment(); n++; if (!ABSENT && TQ.length) break; }
   CLOUD.dirty = true; EST = estimates();
-  if (ABSENT) { const t = $('#catchup-txt'); if (t) t.textContent = `${S.day - ABS.day0} / ${target - ABS.day0} jours de jeu`; if (S.day >= target || S.gameOver) endAbsence(); }
+  if (ABSENT) { const t = $('#catchup-txt'); if (t) t.textContent = `${S.day - ABS.day0} / ${clockPos().d - ABS.day0} jour(s) rattrapé(s)`; if (behind() <= 0 || S.gameOver) endAbsence(); }
   else requestRender();
 }
 function startGame(isNew) {
@@ -2619,7 +2693,7 @@ function startGame(isNew) {
     <div class="infobox small"><b>Comment ça marche ?</b><br>
     1️⃣ <b>Ouvre ton pack de départ</b> : il contient tes premiers joueurs.<br>
     2️⃣ Laisse l'entraînement en <b>🤖 Auto</b> : le staff alterne entraînement, scrims, stream et repos.<br>
-    3️⃣ <b>Le temps est réel</b> : 1 semaine de compétition = 1 vrai jour. Les matchs officiels se jouent <b>chaque soir à 20:00</b> (ton premier : <b>${whenLabel(dayStart(CAL.split1[0]))}</b>), même si tu n'es pas connecté — tu auras un résumé à ton retour.<br>
+    3️⃣ <b>Le temps est réel</b> : 1 jour de jeu = 1 vrai jour. Chaque jour : <b>scrims à 14:00 et 17:00</b> ; pendant les splits, <b>match officiel tous les 2 jours à 20:00</b> (ton premier : <b>${whenLabel(matchAt(CAL.split1[0]))}</b>). Une saison dure 8 semaines. Le club tourne même si tu n'es pas connecté — résumé à ton retour.<br>
     4️⃣ Termine champion de ta division pour <b>monter</b> : ${GAMES[S.startGame].tiers.join(' → ')}, puis ${GAMES[S.startGame].mid} et ${GAMES[S.startGame].worlds}.<br>
     5️⃣ Renforce l'équipe aux <b>enchères du mercato</b>.<br>
     6️⃣ Loue un <b>local</b> pour réunir tes joueurs, puis équipe chaque poste au <b>marché</b> (PC, écran, souris, chaise…).<br>
@@ -2657,7 +2731,7 @@ function resetSave() {
   toast('🔄 Nouveau départ ! Ouvre ton pack de départ.', 'info');
   openPendingPack();
 }
-function exportString() { return JSON.stringify({ format: 'ect-save', version: 3, user: CLOUD.pseudo, exportedAt: new Date().toISOString(), data: S }); }
+function exportString() { return JSON.stringify({ format: 'ect-save', version: 4, user: CLOUD.pseudo, exportedAt: new Date().toISOString(), data: S }); }
 function exportCode() { return btoa(unescape(encodeURIComponent(exportString()))); }
 function downloadExport() {
   try {
@@ -2672,14 +2746,14 @@ function parseImport(text) {
   try { obj = text[0] === '{' ? JSON.parse(text) : JSON.parse(decodeURIComponent(escape(atob(text.replace(/\s+/g, ''))))); }
   catch (e) { throw new Error('code ou fichier de sauvegarde illisible.'); }
   const data = obj && obj.format === 'ect-save' ? obj.data : obj;
-  if (!data || ![2, 3].includes(data.v) || typeof data.money !== 'number' || !Array.isArray(data.teams) || !Array.isArray(data.players)) throw new Error('ce n\'est pas une sauvegarde de cette version du jeu.');
+  if (!data || ![2, 3, 4].includes(data.v) || typeof data.money !== 'number' || !Array.isArray(data.teams) || !Array.isArray(data.players)) throw new Error('ce n\'est pas une sauvegarde de cette version du jeu.');
   return data;
 }
 function applyImport(text) {
   try {
     const data = parseImport(text);
     confirmModal('📥 Importer cette sauvegarde ?', `Club « <b>${esc(data.clubName || '?')}</b> » · ${dateLabel(data.day).long} · ${fmtMoney(data.money)}.<br>La progression actuelle de ton compte sera <b>remplacée</b> dans le cloud.`, 'Importer', () => {
-      S = normalize(data); S.user = USER; S.epoch = alignedEpoch(localNow() - S.day * DAY_REAL); TQ.length = 0; dispMoney = S.money;
+      S = normalize(data); S.user = USER; S.epoch = alignedEpoch(localNow()) - S.day * REAL_DAY; S.part = clockPos().p; TQ.length = 0; dispMoney = S.money;
       CLOUD.dirty = true; saveGame(false); EST = estimates(); UI.tab = 'home'; renderAll();
     });
   } catch (e) { toast('Import impossible : ' + e.message, 'danger'); }
@@ -2759,7 +2833,7 @@ function showPackOpening(type, game) {
   $('#pk-ok', m.el).onclick = () => {
     addPackPlayers(players); m.close();
     notify(`${P.icon} ${players.length} joueur(s) rejoignent ${S.teams.find(t => t.game === game).name} !`, 'success', '🃏');
-    if (!S.pendingPacks.length && S.stats.matches === 0) toast(`📅 Premier match officiel ${whenLabel(dayStart(nextMatchDay()))}. D'ici là : entraînement, mercato et setups !`, 'info', '⏱️');
+    if (!S.pendingPacks.length && S.stats.matches === 0) toast(`📅 Premier match officiel ${whenLabel(matchAt(nextMatchDay()))}. D'ici là : scrims, mercato et setups !`, 'info', '⏱️');
     if (S.pendingPacks.length) setTimeout(openPendingPack, 300);
     saveGame(true); refresh();
   };
@@ -2798,9 +2872,9 @@ function renderHeader(force) {
   $('#h-fans').textContent = fmtNum(S.fans); $('#h-troph').textContent = S.trophies.length;
   $('#h-date').textContent = dateLabel(S.day).long;
   $('#h-phase').textContent = phaseOf(doyOf()).name;
-  $('#h-daybar').style.width = clamp((localNow() - dayStart(S.day)) / DAY_REAL, 0, 1) * 100 + '%';
-  const nd = nextMatchDay(), ms = msUntilDay(nd), live = evOpen;
-  $('#h-next').textContent = live ? '🔴 Match en cours' : whenLabel(dayStart(nd));
+  $('#h-daybar').style.width = clamp((localNow() - dayStart(S.day)) / REAL_DAY, 0, 1) * 100 + '%';
+  const nd = nextMatchDay(), ms = matchAt(nd) - localNow(), live = evOpen;
+  $('#h-next').textContent = live ? '🔴 Match en cours' : whenLabel(matchAt(nd));
   $('#h-count').textContent = live ? 'diffusion en direct' : ms > 0 ? `dans ${durTxt(ms)}` : 'imminent…';
   $('.clock').classList.toggle('live', live || ms < 36e5);
   if (force) { $('#h-club').textContent = S.clubName; const lg = $('#h-logo'); lg.textContent = S.clubTag; lg.style.setProperty('--c', S.color); $('#h-user').textContent = CLOUD.pseudo; }
@@ -2830,7 +2904,7 @@ function advisorTips() {
   const tips = [];
   if (S.pendingPacks.length) tips.push(['🎁', `Tu as ${S.pendingPacks.length} pack(s) de départ à ouvrir.`, 'good', '<button class="btn sm primary" data-act="openPack">Ouvrir</button>']);
   if (S.money < 0) tips.push(['🚨', `Trésorerie négative : faillite dans ${gameDur(BANKRUPT_DAYS - S.debtDays)}. Passe une équipe en Streaming, vends un joueur ou emprunte.`, 'danger', '<button class="btn sm" data-act="goto" data-tab="club" data-sub="bank">🏦 Banque</button>']);
-  else if (EST && EST.netWeek < 0 && S.money < -EST.netWeek * 4) tips.push(['📉', `Tu perds ${fmtMoney(-EST.netWeek)}/semaine : il te reste environ ${Math.max(0, Math.floor(S.money / -EST.netWeek))} jour(s) réels de trésorerie (1 semaine de jeu = 1 jour).`, 'warn', '']);
+  else if (EST && EST.netWeek < 0 && S.money < -EST.netWeek * 4) tips.push(['📉', `Tu perds ${fmtMoney(-EST.netWeek)}/semaine : il te reste environ ${Math.max(0, Math.floor(S.money / -EST.netWeek))} semaine(s) de trésorerie.`, 'warn', '']);
   for (const t of S.teams) {
     const G = GAMES[t.game], n = playersOf(t).length, tp = teamPower(t);
     if (n < G.size && !S.pendingPacks.some(p => p.game === t.game)) tips.push(['⚠️', `${t.name} n'a que ${n}/${G.size} joueurs : forfait garanti au prochain match !`, 'danger', `<button class="btn sm" data-act="goto" data-tab="recruit" data-g="${t.game}">Recruter</button>`]);
@@ -2863,13 +2937,13 @@ function nextMatchCard() {
   const items = S.teams.map(t => { const o = nextOpponent(t); return o ? { t, o } : null; }).filter(Boolean);
   if (!items.length) {
     const nd = nextMatchDay(); const doy = doyOf(nd);
-    return `<div class="infobox small">Prochain événement <b>${whenLabel(dayStart(nd))}</b> (dans ${untilDay(nd)}) : ${doy === CAL.playoffs1 || doy === CAL.playoffs2 ? 'playoffs' : doy === CAL.mid ? 'événement international de mi-saison' : doy === CAL.worlds ? 'championnats du monde' : 'reprise du championnat'}.</div>`;
+    return `<div class="infobox small">Prochain événement <b>${whenLabel(matchAt(nd))}</b> (dans ${untilMatch(nd)}) : ${doy === CAL.playoffs1 || doy === CAL.playoffs2 ? 'playoffs' : doy === CAL.mid ? 'événement international de mi-saison' : doy === CAL.worlds ? 'championnats du monde' : 'reprise du championnat'}.</div>`;
   }
   return items.map(({ t, o }) => {
     const tp = teamPower(t), G = GAMES[t.game], ch = tp.ok ? winChance(tp.total, o.power, o.bo) : 0, nd = o.day - S.day;
     return `<div class="nextmatch mb8" style="margin-bottom:10px">
       <div class="side"><div class="tlogo" style="background:${S.color}">${esc(S.clubTag)}</div><b>${esc(t.name)}</b><span class="tiny muted">Puissance ${tp.ok ? tp.total.toFixed(1) : '—'}</span></div>
-      <div class="side"><span class="tiny muted">${G.icon} ${esc(leagueName(t))} · J${o.round}/7 · BO${o.bo}</span><span class="vs">VS</span><span class="tiny ${msUntilDay(o.day) < 6 * 36e5 ? 'c-amber' : 'muted'}">${whenLabel(dayStart(o.day))}<br>dans ${untilDay(o.day)}</span>
+      <div class="side"><span class="tiny muted">${G.icon} ${esc(leagueName(t))} · J${o.round}/7 · BO${o.bo}</span><span class="vs">VS</span><span class="tiny ${matchAt(o.day) - localNow() < 6 * 36e5 ? 'c-amber' : 'muted'}">${whenLabel(matchAt(o.day))}<br>dans ${untilMatch(o.day)}</span>
         <span class="chance ${ch >= .6 ? 'c-green' : ch >= .4 ? 'c-amber' : 'c-red'}" title="Chances estimées (le hasard du jour peut tout changer)">${tp.ok ? Math.round(ch * 100) + ' %' : 'Forfait'}</span></div>
       <div class="side"><div class="tlogo" style="background:hsl(${(o.L.ai.find(a => a.id === o.oid) || {}).hue || 200},60%,60%)">${esc((o.L.ai.find(a => a.id === o.oid) || {}).tag || '???')}</div><b>${esc(o.name)}</b><span class="tiny muted">Puissance ~${o.power.toFixed(0)}</span></div></div>`;
   }).join('');
@@ -2881,7 +2955,7 @@ function vHome() {
   return `
   <div class="grid two">
     <section class="card"><h3>🧭 Conseiller du club</h3>${advisorTips().map(([ic, txt, cls, btn]) => `<div class="tip ${cls}"><span class="ti">${ic}</span><span>${txt}</span>${btn}</div>`).join('')}</section>
-    <section class="card"><h3>⚔️ Prochains matchs <span class="sp"></span><span class="tiny muted">coup d'envoi à 20:00</span></h3>${nextMatchCard()}</section>
+    <section class="card"><h3>⚔️ Prochains matchs <span class="sp"></span><span class="tiny muted">scrims 14:00 · 17:00 · matchs 20:00</span></h3>${nextMatchCard()}</section>
   </div>
   ${S.settings.guide && guideDone < GUIDE.length ? `<section class="card section-gap"><h3>🎓 Premiers pas <span class="sp"></span><span class="tiny muted">${guideDone}/${GUIDE.length}</span><button class="btn xs ghost" data-act="hideGuide">Masquer</button></h3>
     <div class="grid three" style="gap:6px">${GUIDE.map(([n, ck, act, v]) => { const d = ck(); return `<div class="guide-step ${d ? 'done' : ''}"><span class="ck">${d ? '✔' : ''}</span><span class="grow">${n}</span>${d ? '' : `<button class="btn xs" data-act="${act}" ${act === 'goto' ? `data-tab="${v}"` : `data-v="${v}"`}>Go</button>`}</div>`; }).join('')}</div></section>` : ''}
@@ -2895,10 +2969,10 @@ function vHome() {
   </div>
   <div class="grid two section-gap">
     <section class="card"><h3>📬 Boîte de réception</h3>
-      ${inbox.length ? inbox.map(m => `<div class="inbox-item" style="${m.done ? 'opacity:.55' : ''}"><div class="row between"><b>${m.title}</b><span class="tiny dim">${dateLabel(m.day).short}</span></div><div class="small muted mt8">${m.text}</div>
+      ${inbox.length ? inbox.map(m => `<div class="inbox-item" style="${m.done ? 'opacity:.55' : ''}"><div class="row between"><b>${m.title}</b><span class="tiny dim">${m.t ? stampLabel(m.t) : dateLabel(m.day).short}</span></div><div class="small muted mt8">${m.text}</div>
         <div class="row mt8 wrap">${m.done ? `<span class="pill">${m.result || 'Traité'}</span>` : m.type === 'renew' ? `${[1, 2, 3].map(y => `<button class="btn sm green" data-act="inbox" data-id="${m.id}" data-v="1" data-y="${y}">Prolonger ${y} saison${y > 1 ? 's' : ''}</button>`).join('')}<button class="btn sm danger" data-act="inbox" data-id="${m.id}" data-v="0">Laisser partir</button><span class="tiny dim">répondre sous ${untilDay(m.expires)}</span>` : (m.type === 'raise' || m.type === 'transfer') ? `<button class="btn sm green" data-act="inbox" data-id="${m.id}" data-v="1">✔ Accepter</button><button class="btn sm danger" data-act="inbox" data-id="${m.id}" data-v="0">✘ Refuser</button><span class="tiny dim">expire dans ${untilDay(m.expires)}</span>` : `<button class="btn xs" data-act="inbox" data-id="${m.id}" data-v="x">Archiver</button>`}</div></div>`).join('') : '<div class="empty">Aucun message.</div>'}
     </section>
-    <section class="card"><h3>📰 Journal du club</h3><div class="log">${S.log.slice(0, 45).map(l => `<div class="l ${l.type}"><span class="d">${dateLabel(l.day).short}</span><span>${l.text}</span></div>`).join('') || '<div class="empty">Rien pour le moment.</div>'}</div></section>
+    <section class="card"><h3>📰 Journal du club</h3><div class="log">${S.log.slice(0, 45).map(l => `<div class="l ${l.type}"><span class="d">${l.t ? stampLabel(l.t) : dateLabel(l.day).short}</span><span>${l.text}</span></div>`).join('') || '<div class="empty">Rien pour le moment.</div>'}</div></section>
   </div>
   <section class="card section-gap"><h3>💹 Finances <span class="sp"></span><span class="tiny muted">${S.history.length} semaine(s)</span></h3>
     <div class="grid two"><div><div class="tiny muted mb8">Trésorerie</div><canvas id="ch-money"></canvas></div><div><div class="tiny muted mb8">Revenus vs dépenses par semaine</div><canvas id="ch-flow"></canvas>
@@ -2939,7 +3013,7 @@ function playerCard(p, t, starter) {
     ${statLine('Mécanique', p.mech, 'g-cyan')}${statLine('Stratégie', p.strat, 'g-violet')}${statLine('Moral', p.morale, moraleCls(p.morale))}${statLine('Fatigue', p.fatigue, fatigueCls(p.fatigue))}
     ${p.mains ? `<div class="tiny muted">${MAINS[p.game].label} : <b class="c-cyan">${p.mains.map(esc).join(', ')}</b></div>` : ''}
     <div class="row between tiny"><span class="muted">Potentiel <b class="c-amber">${Math.round(p.potential)}</b> · ${contractTxt(p)}</span><span class="muted"><b class="${p.salary < exp * .8 ? 'c-red' : ''}">${fmtMoney(p.salary)}</b>/sem</span></div>
-    <div class="pacts"><button class="btn xs" data-act="rest" data-id="${p.id}" ${p.restDays > 0 ? 'disabled' : ''} title="3 jours de jeu ≈ 10 h réelles">🛌 Repos 10 h</button><button class="btn xs" data-act="contract" data-id="${p.id}">📝 Contrat</button><button class="btn xs" data-act="setup" data-id="${p.id}">🖥️ Setup</button><button class="btn xs danger" data-act="release" data-id="${p.id}">Libérer</button></div></div>`;
+    <div class="pacts"><button class="btn xs" data-act="rest" data-id="${p.id}" ${p.restDays > 0 ? 'disabled' : ''}>🛌 Repos 3 j</button><button class="btn xs" data-act="contract" data-id="${p.id}">📝 Contrat</button><button class="btn xs" data-act="setup" data-id="${p.id}">🖥️ Setup</button><button class="btn xs danger" data-act="release" data-id="${p.id}">Libérer</button></div></div>`;
 }
 function vTeams() {
   if (!S.teams.length) return '<div class="empty">Aucune équipe.</div>';
@@ -2953,8 +3027,10 @@ function vTeams() {
           <div class="tiny muted mt8">${G.name} · ${ps.length}/${rosterMax(t)} joueurs · classement : <b>${rk}e</b> · bilan ${t.w}V-${t.l}D · coach : ${t.coach ? `${esc(t.coach.name)} ${stars(t.coach.lvl)}` : '<a href="#" class="c-amber" data-act="goto" data-tab="club" data-sub="staff">aucun (en recruter un)</a>'}</div></div>
         <div class="power"><span class="v">${tp.ok ? tp.total.toFixed(1) : '—'}</span><span class="l">Puissance ${help('Niveau moyen des titulaires × matériel × ping × forme (moral/fatigue) × cohésion × coach. Compare-la à celle des adversaires.')}</span></div></div>
       <div class="team-body">
-        <div class="tiny muted mb8">Programme de la semaine ${help('Auto : le staff choisit chaque jour (repos avant les matchs, entraînement, scrims, stream si besoin d\'argent).')}</div>
+        <div class="tiny muted mb8">Programme du jour ${help('Auto : le staff choisit chaque jour (repos avant les matchs, entraînement, scrims, stream si besoin d\'argent).')}</div>
         <div class="focus-seg">${Object.entries(FOCUS).map(([k, f]) => `<button class="btn ${t.focus === k ? 'on' : ''}" data-act="focus" data-team="${t.id}" data-v="${k}">${f.icon} ${f.name}<small>${k === 'auto' && t.focus === 'auto' ? 'aujourd\'hui : ' + FOCUS[t.autoNow].name : f.desc}</small></button>`).join('')}</div>
+        <div class="tiny muted mt8">🗓️ Journée type : <b>14:00</b> entraînement + scrim · <b>17:00</b> 2e scrim · <b>20:00</b> match officiel (un jour sur deux en split ; pas de 2e scrim les jours de match). En Repos ou Streaming : pas de scrim.</div>
+        ${t.scrims.length ? `<div class="row wrap mt8" style="gap:6px"><span class="tiny dim">Derniers scrims :</span>${t.scrims.slice(0, 6).map(x => `<span class="pill" title="${esc(x.opp)} · ${esc(String(x.score))}"><span class="${x.win ? 'c-green' : 'c-red'}">${x.win ? '✔' : '✘'}</span> ${S.epoch ? dateOf(dayStart(x.day)) : ''} ${x.at || ''} · ${esc(x.opp)}</span>`).join('')}</div>` : ''}
         ${tp.ok ? `<div class="row wrap tiny muted mt12" style="gap:6px"><span class="pill">Niveau ${tp.base.toFixed(1)}</span>× <span class="pill cyan" title="Moyenne des setups des titulaires">🖥️ Setups ${tp.gear.toFixed(3)}</span>× <span class="pill" title="Connexion du local ou de chaque joueur à distance">🌐 Ping ${tp.ping.toFixed(3)}</span>× <span class="pill ${tp.form < .93 ? 'red' : tp.form < .98 ? 'amber' : 'green'}">💪 Forme ${tp.form.toFixed(3)}</span>× <span class="pill violet">🤝 Cohésion ${Math.round(t.cohesion)}</span>× <span class="pill">🧑‍🏫 Coach ${tp.coach.toFixed(3)}</span><span class="pill ${tp.onsite >= 1 ? 'green' : ''}" title="Part des titulaires présents au local">🏢 Au local ${Math.round(tp.onsite * 100)} %</span>${brokenList().filter(x => x.p.team === t.id).length ? `<span class="pill red">🔧 ${brokenList().filter(x => x.p.team === t.id).length} panne(s)</span>` : ''}</div>`
         : `<div class="warnbox mt12 small">⚠️ Effectif incomplet (${ps.length}/${G.size}) : forfait aux prochains matchs. ${S.pendingPacks.some(p => p.game === t.game) ? '<button class="btn xs primary" data-act="openPack">🎁 Ouvrir le pack</button>' : `<a href="#" data-act="goto" data-tab="recruit" data-g="${t.game}" class="c-cyan">Recruter au mercato →</a>`}</div>`}
         <h3 class="mt16" style="font-size:12px">🎮 Composition</h3>
@@ -2976,7 +3052,7 @@ function vMarket() {
   const G = GAMES[mk.game], att = clubAttract(mk.game);
   return `<div class="card"><div class="row between wrap"><div class="row wrap">${GAME_ORDER.map(g => `<button class="btn sm ${g === mk.game ? 'on' : ''}" data-act="mkGame" data-v="${g}">${GAMES[g].icon} ${GAMES[g].short}${S.teams.some(t => t.game === g) ? '' : ' 🔒'}</button>`).join('')}</div>
       <div class="row"><span class="tiny muted">Attractivité de ton club ${help(attractParts(mk.game).map(([n, v]) => `${n} : +${Math.round(v)}`).join(' · '))}</span><b class="c-cyan">${att}/100</b></div></div>
-    <p class="tiny muted mt8">📖 <b>Comment ça marche :</b> clique sur « Faire une offre » et propose un salaire, une durée, une prime et une place de titulaire. Les clubs rivaux enchérissent aussi pendant <b>3 jours de jeu (≈ 10 h réelles)</b>. Le joueur choisit ensuite la meilleure proposition <b>selon l'argent ET l'attractivité de ta structure</b> (notoriété, locaux, matériel, division, coach…). Plus un joueur est fort, plus il est exigeant.</p>
+    <p class="tiny muted mt8">📖 <b>Comment ça marche :</b> clique sur « Faire une offre » et propose un salaire, une durée, une prime et une place de titulaire. Les clubs rivaux enchérissent aussi pendant <b>2 jours</b>. Le joueur choisit ensuite la meilleure proposition <b>selon l'argent ET l'attractivité de ta structure</b> (notoriété, locaux, matériel, division, coach…). Plus un joueur est fort, plus il est exigeant.</p>
     <div class="filters mt8">
       <input class="input" id="mk-q" placeholder="🔍 Pseudo…" value="${esc(mk.q)}" style="width:150px">
       <select class="input" id="mk-role"><option value="all">Tous les rôles</option>${G.roles.map(r => `<option ${mk.role === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select>
@@ -3072,7 +3148,7 @@ function vComp() {
   const cal = [
     ...CAL.split1.map((d, i) => [d, `Printemps · journée ${i + 1}`]), [CAL.playoffs1, '🏟️ Playoffs de printemps'], [CAL.mid, `🌍 ${G.mid} (top 2 du printemps en ${G.tiers[2]})`],
     ...CAL.split2.map((d, i) => [d, `Été · journée ${i + 1}`]), [CAL.playoffs2, '🏟️ Playoffs d\'été'], [CAL.renew, '📝 Décisions de fin de contrat'], [CAL.worlds, `🏆 ${G.worlds} (qualifiés de ${G.tiers[2]})`]];
-  const nextIdx = cal.findIndex(c => c[0] > doy);
+  const done = d => d < doy || (d === doy && !matchPending()), nextIdx = cal.findIndex(c => !done(c[0]));
   return `<div class="row wrap mb8" style="margin-bottom:14px">${S.teams.map(x => `<button class="btn sm ${x.id === t.id ? 'on' : ''}" data-act="compTeam" data-v="${x.id}">${GAMES[x.game].icon} ${esc(x.name)}</button>`).join('')}</div>
   <div class="grid two">
     <section class="card"><h3>📊 ${esc(leagueName(t))} · classement ${dateLabel(S.day).y}</h3>
@@ -3083,7 +3159,7 @@ function vComp() {
       <div class="infobox small mt12">📖 <b>Règles :</b> 7 journées (BO${G.bo.league}) puis playoffs du top 4 (BO${G.bo.playoffs}). ${t.tier < 2 ? `<b>Le champion des playoffs monte</b> en ${esc(G.tiers[t.tier + 1])}.` : `Top 2 du printemps → <b>${esc(G.mid)}</b>. Champion du printemps ou top 2 de l'été → <b>${esc(G.worlds)}</b>.`} ${t.tier > 0 ? 'Le dernier de la saison régulière descend.' : ''} Ligue : ${t.tier ? `revenus de ${fmtMoney(stipendOf(t))}/sem.` : 'pas de revenus de ligue en Division 2.'}</div>
     </section>
     <section class="card"><h3>🗓️ Calendrier ${dateLabel(S.day).y}</h3><div class="cal" style="max-height:470px;overflow:auto">
-      ${cal.map(([d, n], i) => { const isLeague = /journée/.test(n); let opp = ''; if (isLeague) { const sp = d < CAL.mid ? 0 : 1, idx = (sp ? CAL.split2 : CAL.split1).indexOf(d); const cur = (sp === 0 && doy <= CAL.playoffs1) || (sp === 1 && doy > CAL.playoffs1); if (cur) { const pr = L.sched[idx].find(p => p.includes(t.id)); if (pr) opp = ` vs <b>${esc(entName(L, pr[0] === t.id ? pr[1] : pr[0]))}</b>`; } } return `<div class="ev ${d <= doy ? 'past' : ''} ${i === nextIdx ? 'next' : ''}"><span class="tiny dim" style="min-width:118px">${dateLabel(y * YEAR + d).short}</span><span>${n}${opp}</span></div>`; }).join('')}
+      ${cal.map(([d, n], i) => { const isLeague = /journée/.test(n); let opp = ''; if (isLeague) { const sp = d < CAL.mid ? 0 : 1, idx = (sp ? CAL.split2 : CAL.split1).indexOf(d); const cur = (sp === 0 && doy <= CAL.playoffs1) || (sp === 1 && doy > CAL.playoffs1); if (cur) { const pr = L.sched[idx].find(p => p.includes(t.id)); if (pr) opp = ` vs <b>${esc(entName(L, pr[0] === t.id ? pr[1] : pr[0]))}</b>`; } } return `<div class="ev ${done(d) ? 'past' : ''} ${i === nextIdx ? 'next' : ''}"><span class="tiny dim" style="min-width:118px">${d === CAL.renew ? dateOf(dayStart(y * YEAR + d)) : stampLabel(matchAt(y * YEAR + d))}</span><span>${n}${opp}</span></div>`; }).join('')}
     </div></section>
   </div>
   <div class="grid two section-gap">
@@ -3376,7 +3452,7 @@ const ACT = {
   setLive(d) { S.settings.live = d.v; renderView(); },
   setFaces(d) { S.settings.faces = d.v; FACE_CACHE.clear(); renderAll(); },
   focus(d) { const t = findTeam(d.team); if (!t) return; t.focus = d.v; if (d.v === 'auto') t.autoNow = autoFocusFor(t); toast(`${FOCUS[d.v].icon} ${t.name} : ${FOCUS[d.v].name}`, 'info', FOCUS[d.v].icon); refresh(); },
-  rest(d) { const p = findPlayer(d.id); if (!p) return; p.restDays = Math.max(p.restDays, 3); toast(`🛌 ${p.pseudo} se repose pendant 3 jours de jeu (≈ 10 h).`, 'info'); refresh(); },
+  rest(d) { const p = findPlayer(d.id); if (!p) return; p.restDays = Math.max(p.restDays, 3); toast(`🛌 ${p.pseudo} prend 3 jours de repos.`, 'info'); refresh(); },
   contract(d) { const p = findPlayer(d.id); if (p) contractModal(p); },
   release(d) {
     const p = findPlayer(d.id); if (!p) return; const cost = p.salary * 4;
