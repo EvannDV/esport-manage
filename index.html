@@ -342,7 +342,7 @@ select.input{appearance:auto}
     <div class="login-card" id="auth-card">
       <div id="auth-msg" class="hidden"></div>
       <div data-mode="loading" class="hidden" style="text-align:center;padding:30px 0"><div style="font-size:40px" class="pulse">☁️</div><p class="muted" id="auth-loading-text">Connexion au serveur…</p></div>
-      <div data-mode="offline" class="hidden" style="text-align:center;padding:20px 0"><div style="font-size:44px">📡</div><h2 style="justify-content:center;font-size:18px">Connexion Internet requise</h2><p class="muted small">Esport Club Tycoon sauvegarde ta partie en permanence dans le cloud : une connexion est nécessaire pour jouer.</p><button class="btn primary mt8" id="btn-retry-boot">🔄 Réessayer</button></div>
+      <div data-mode="offline" class="hidden" style="text-align:center;padding:20px 0"><div style="font-size:44px">📡</div><h2 style="justify-content:center;font-size:18px" id="off-title">Connexion Internet requise</h2><p class="muted small" id="off-text">Esport Club Tycoon sauvegarde ta partie en permanence dans le cloud : une connexion est nécessaire pour jouer.</p><button class="btn primary mt8" id="btn-retry-boot">🔄 Réessayer</button></div>
       <div data-mode="config" class="hidden"><h2 style="font-size:18px">⚙️ Configuration Supabase manquante</h2><p class="small muted">Renseigne <code>SUPABASE_URL</code> et <code>SUPABASE_ANON_KEY</code> en haut du script de <code>index.html</code> (Supabase → Project Settings → API).</p></div>
       <form data-mode="signin" class="hidden" id="form-signin" autocomplete="on">
         <h2 style="font-size:18px">👋 Connexion</h2><div class="tiny muted mt8 mb8">Ta progression est sauvegardée dans le cloud : retrouve-la sur n'importe quel appareil.</div>
@@ -1406,6 +1406,8 @@ function frErr(e) {
   if (/rate limit|too many|security purposes/i.test(m)) return 'Trop de tentatives : réessaie dans quelques minutes.';
   if (/Failed to fetch|NetworkError|network|Load failed/i.test(m)) return 'Impossible de joindre le serveur. Vérifie ta connexion Internet.';
   if (/invalid.*email|validate email/i.test(m)) return 'Adresse e-mail invalide.';
+  if (/permission denied/i.test(m)) return 'Le serveur refuse l\'accès aux sauvegardes : la configuration Supabase est incomplète (droits « grant » sur la table saves, voir supabase/schema.sql).';
+  if (/relation .*saves.* does not exist|Could not find the table/i.test(m)) return 'La table des sauvegardes n\'existe pas encore : exécute supabase/schema.sql dans Supabase.';
   return m || 'Erreur inconnue.';
 }
 const isAuthError = e => e && (e.status === 401 || /JWT|token|not authenticated/i.test(e.message || ''));
@@ -1480,6 +1482,7 @@ function showAuth(mode, msg, kind) {
   if (mode === 'loading') $('#auth-loading-text').textContent = msg || 'Connexion au serveur…';
   $$('#auth-card .err').forEach(e => { e.textContent = ''; });
   if (mode === 'club') renderClubForm();
+  if (mode === 'offline') { const net = !msg || /Internet|joindre le serveur/.test(msg); $('#off-title').textContent = net ? 'Connexion Internet requise' : 'Problème côté serveur'; $('#off-text').textContent = net ? 'Esport Club Tycoon sauvegarde ta partie en permanence dans le cloud : une connexion est nécessaire pour jouer.' : 'Ta connexion fonctionne, mais le serveur de sauvegarde a renvoyé une erreur. Réessaie dans un instant ; si le message persiste, la configuration Supabase est à corriger.'; }
   const first = { signin: '#si-email', signup: '#su-pseudo', forgot: '#fg-email', newpass: '#np-pass', club: '#cr-club' }[mode];
   if (first) setTimeout(() => { const el = $(first); if (el && !el.value) el.focus(); }, 50);
 }

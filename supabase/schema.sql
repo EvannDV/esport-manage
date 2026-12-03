@@ -12,6 +12,11 @@ create table if not exists public.saves (
 
 alter table public.saves enable row level security;
 
+-- Accès de l'API pour les joueurs connectés (obligatoire sur les projets Supabase récents :
+-- sans ces droits, l'erreur « permission denied for table saves » apparaît).
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.saves to authenticated;
+
 -- Chaque joueur ne peut lire et modifier que SA sauvegarde.
 drop policy if exists "lecture de sa sauvegarde" on public.saves;
 drop policy if exists "création de sa sauvegarde" on public.saves;
